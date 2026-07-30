@@ -4,23 +4,23 @@ export default async function themeRoutes(app) {
   const { videoController } = controllers(app);
   app.post(
     "/",
-    { preHandler: [app.authenticate] },
+    { preHandler: [app.authenticateCompany] },
     videoController.uploadVideo,
   );
-  app.get("/", { preHandler: [app.authenticate] }, videoController.getVideos);
+  app.get("/", { preHandler: [app.authenticateCompany] }, videoController.getVideos);
   app.get(
     "/:id",
-    { preHandler: [app.authenticate] },
+    { preHandler: [app.authenticateCompany] },
     videoController.getVideoById,
   );
   app.patch(
     "/:id",
-    { preHandler: [app.authenticate] },
+    { preHandler: [app.authenticateCompany] },
     videoController.updateVideo,
   );
   app.delete(
     "/:id",
-    { preHandler: [app.authenticate] },
+    { preHandler: [app.authenticateCompany] },
     videoController.deleteVideo,
   );
 }

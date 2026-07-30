@@ -1,5 +1,26 @@
+import { Country } from "./common";
+import { Company } from "./company";
 import { Invitation } from "./invitation";
 import { JobProps } from "./job";
+
+export interface BaseUser {
+  id: number;
+  first_name: string;
+  last_name: string;
+  email: string;
+  phone_number: string;
+  profile_picture: string;
+  country: Country;
+}
+
+export type CandidateSignupPayload = Pick<
+  BaseUser,
+  "first_name" | "last_name" | "email" | "phone_number"
+> & {
+  password: string;
+  country_id: number;
+  recaptcha_token: string;
+};
 
 export interface Retake {
   question_id: number;
@@ -25,9 +46,4 @@ export interface DecreaseRetakeResponse {
 }
 
 export type VideoStatus =
-  | "loading"
-  | "loaded"
-  | "watching"
-  | "playing"
-  | "pause"
-  | "completed";
+  "loading" | "loaded" | "watching" | "playing" | "pause" | "completed";

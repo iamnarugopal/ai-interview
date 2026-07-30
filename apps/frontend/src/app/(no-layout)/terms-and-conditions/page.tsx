@@ -80,7 +80,7 @@ const TermsConditions = () => {
       </section>
       <footer className="text-center py-4">
         <div className="container">
-          <p>©{new Date().getFullYear()} TalentCam. All rights reserved.</p>
+          <p>©{new Date().getFullYear()} Candenix. All rights reserved.</p>
         </div>
       </footer>
     </>

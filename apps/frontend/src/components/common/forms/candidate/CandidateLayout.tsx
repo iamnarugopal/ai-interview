@@ -15,7 +15,7 @@ const CandidateLayout: React.FC<{ children: React.ReactNode }> = ({
               src="/images/logo.svg"
               width={180}
               height={42}
-              alt="TalentCam"
+              alt="Candenix"
               priority
               className=""
             />
@@ -32,7 +32,7 @@ const CandidateLayout: React.FC<{ children: React.ReactNode }> = ({
           </div>
 
           <p className="font-mono text-[10px] tracking-widest text-white/30">
-            TALENTCAM / CANDIDATE ACCESS
+            CANDENIX / CANDIDATE ACCESS
           </p>
         </div>
         <div className="flex items-center justify-center p-6 sm:p-12">

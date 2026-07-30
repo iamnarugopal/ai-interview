@@ -22,18 +22,18 @@ export default async function authRoutes(app) {
   app.post("/reset-password", authController.resetPassword);
   app.post(
     "/change-password",
-    { preHandler: [app.authenticate] },
+    { preHandler: [app.authenticateCompany] },
     authController.changePassword,
   );
-  app.get("/me", { preHandler: [app.authenticate] }, authController.getProfile);
+  app.get("/me", { preHandler: [app.authenticateCompany] }, authController.getProfile);
   app.patch(
     "/update-profile",
-    { preHandler: [app.authenticate] },
+    { preHandler: [app.authenticateCompany] },
     authController.updateProfile,
   );
   app.get(
     "/dashboard",
-    { preHandler: [app.authenticate] },
+    { preHandler: [app.authenticateCompany] },
     authController.getDashboardData,
   );
 }

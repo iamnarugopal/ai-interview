@@ -1,6 +1,7 @@
 import { generateSafeUniqueID } from "../utils/job.utils.js";
 import { validateFile } from "../utils/upload.utils.js";
 import { formatVideo } from "../utils/video.utils.js";
+import crypto from "crypto";
 
 export default function candidateService(app) {
   const getUserByField = async (field, value) => {
@@ -47,17 +48,20 @@ export default function candidateService(app) {
       phone_number,
     }) => {
       // 🔍 Check existing user
+
       const [existing] = await app.mysql.query(
-        "SELECT id FROM candidates WHERE email = ?",
-        [email],
+        `SELECT id FROM candidates WHERE email = ?
+  UNION
+  SELECT id FROM companies WHERE email = ?
+  `,
+        [email, email],
       );
 
       if (existing.length > 0) {
-        const error = new Error("Candidate already exists");
+        const error = new Error("Email is already registered");
         error.statusCode = 400;
         throw error;
       }
-
       // 🔐 Hash password
       const hashedPassword = await app.bcrypt.hash(password, 10);
 
@@ -182,8 +186,8 @@ export default function candidateService(app) {
       const expires = new Date(Date.now() + 1 * 60 * 60 * 1000); // 1 hour
 
       await app.mysql.query(
-        `INSERT INTO password_reset_tokens 
-        (email, company_id, password_reset_token, password_reset_expires) 
+        `INSERT INTO candidate_password_reset_tokens 
+        (email, candidate_id, password_reset_token, password_reset_expires) 
         VALUES (?, ?, ?, ?)`,
         [email, user?.id, token, expires],
       );
@@ -191,8 +195,8 @@ export default function candidateService(app) {
     },
     resetPassword: async (token, newPassword) => {
       const [rows] = await app.mysql.query(
-        `SELECT company_id, password_reset_expires 
-         FROM password_reset_tokens 
+        `SELECT candidate_id, password_reset_expires 
+         FROM candidate_password_reset_tokens 
          WHERE password_reset_token = ?`,
         [token],
       );
@@ -220,7 +224,7 @@ export default function candidateService(app) {
       );
 
       await app.mysql.query(
-        `DELETE FROM password_reset_tokens 
+        `DELETE FROM candidate_password_reset_tokens 
             WHERE password_reset_token = ?`,
         [token],
       );
@@ -294,7 +298,6 @@ export default function candidateService(app) {
     },
     updateProfile: async (userId, data) => {
       const allowedFields = [
-        "organization_name",
         "first_name",
         "last_name",
         "phone_number",

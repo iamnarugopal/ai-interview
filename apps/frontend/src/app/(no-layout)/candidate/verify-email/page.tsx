@@ -7,16 +7,16 @@ interface Props {
 
 const VerifyEmailPage = async ({ searchParams }: Props) => {
   const { token } = await searchParams;
-  if (!token) redirect("/login");
+  if (!token) redirect("/candidate/login");
   const { success, error } = await serverApi(
-    `/auth/verify-email?token=${token}`,
+    `/candidate/verify-email?token=${token}`,
   );
   if (!success) {
     redirect(
-      `/login?error=${encodeURIComponent(error || "Verification failed")}`,
+      `/candidate/login?error=${encodeURIComponent(error || "Verification failed")}`,
     );
   }
-  redirect("/login?verified=true");
+  redirect("/candidate/login?verified=true");
 };
 
 export default VerifyEmailPage;

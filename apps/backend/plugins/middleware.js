@@ -1,22 +1,47 @@
 import fp from "fastify-plugin";
 
 export default fp(async (app) => {
-  app.decorate("authenticate", async (req, reply) => {
+  app.decorate("authenticateCandidate", async (req, reply) => {
     try {
-      const authHeader = req.headers?.authorization;
-      if (!authHeader || !authHeader.startsWith("Bearer ")) {
+      const authHeader = req.headers.authorization;
+
+      if (!authHeader?.startsWith("Bearer ")) {
         return reply.code(401).send({ message: "Unauthorized" });
       }
+
       const token = authHeader.split(" ")[1];
       const decoded = app.jwt.verify(token);
 
-      const user = await app.authService.getUserById(decoded.id);
+      const candidate = await app.candidateService.getUserById(decoded.id);
 
-      if (!user) {
+      if (!candidate) {
         return reply.code(401).send({ message: "Unauthorized" });
       }
 
-      req.user = user;
+      req.user = candidate;
+    } catch {
+      return reply.code(401).send({ message: "Unauthorized" });
+    }
+  });
+
+  app.decorate("authenticateCompany", async (req, reply) => {
+    try {
+      const authHeader = req.headers.authorization;
+
+      if (!authHeader?.startsWith("Bearer ")) {
+        return reply.code(401).send({ message: "Unauthorized" });
+      }
+
+      const token = authHeader.split(" ")[1];
+      const decoded = app.jwt.verify(token);
+
+      const company = await app.authService.getUserById(decoded.id);
+
+      if (!company) {
+        return reply.code(401).send({ message: "Unauthorized" });
+      }
+
+      req.user = company;
     } catch {
       return reply.code(401).send({ message: "Unauthorized" });
     }

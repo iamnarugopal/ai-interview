@@ -5,7 +5,7 @@ import { Label } from "@/components/ui/label";
 import Image from "next/image";
 import { useForm, SubmitHandler } from "react-hook-form";
 import { toast } from "react-toastify";
-import { useResetPasswordMutation } from "@/services/company";
+import { useCandidateResetPasswordMutation } from "@/services/candidate";
 import { useRouter } from "next/navigation";
 
 interface Props {
@@ -26,7 +26,7 @@ const ResetPassword = ({ token }: Props) => {
     formState: { errors },
   } = useForm<FormInputs>();
   const router = useRouter();
-  const [resetPassword, { isLoading, error }] = useResetPasswordMutation();
+  const [resetPassword, { isLoading, error }] = useCandidateResetPasswordMutation();
   const onSubmit: SubmitHandler<FormInputs> = async (data) => {
     try {
       if (data?.password !== data?.confirm_password) {
@@ -40,7 +40,7 @@ const ResetPassword = ({ token }: Props) => {
       if (res?.success) {
         toast.success(res?.message);
         reset();
-        router.push("/login");
+        router.push("/candidate/login");
       } else {
         throw new Error(res?.message);
       }
@@ -59,7 +59,7 @@ const ResetPassword = ({ token }: Props) => {
           src="/images/logo.svg"
           width={160}
           height={38}
-          alt="TalentCam"
+          alt="Candenix"
           priority
         />
       </div>

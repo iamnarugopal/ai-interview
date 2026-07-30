@@ -2,12 +2,68 @@ import {
   CandidateInviteJobDetail,
   DecreaseRetakeResponse,
   SaveAttemptResponse,
+  CandidateSignupPayload,
+  BaseUser,
 } from "@/types/candidate";
 import { baseApi } from "./baseRTK";
 import { ApiResponse } from "@/types/common";
 
 export const candidateApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
+    candidateSignup: builder.mutation<ApiResponse, CandidateSignupPayload>({
+      query: (data) => ({
+        url: "/candidate/signup",
+        method: "POST",
+        body: data,
+      }),
+    }),
+    candidateForgotPassword: builder.mutation<ApiResponse, { email: string }>({
+      query: (data) => ({
+        url: "/candidate/forgot-password",
+        method: "POST",
+        body: data,
+      }),
+    }),
+    candidateResetPassword: builder.mutation<
+      ApiResponse,
+      { token: string; password: string }
+    >({
+      query: (data) => ({
+        url: "/candidate/reset-password",
+        method: "POST",
+        body: data,
+      }),
+    }),
+    candidateResendVerification: builder.mutation<
+      ApiResponse,
+      { email: string }
+    >({
+      query: (data) => ({
+        url: "/candidate/resend-verification",
+        method: "POST",
+        body: data,
+      }),
+    }),
+    candidateUpdateProfile: builder.mutation<ApiResponse<BaseUser>, FormData>({
+      query: (data) => ({
+        url: "/candidate/update-profile",
+        method: "PATCH",
+        body: data,
+      }),
+    }),
+    candidateChangePassword: builder.mutation<
+      ApiResponse,
+      { old_password: string; new_password: string }
+    >({
+      query: (data) => ({
+        url: "/candidate/change-password",
+        method: "POST",
+        body: data,
+      }),
+    }),
+    // getDashboardData: builder.query<ApiResponse<DashboardDataResponse>, void>({
+    //   query: () => "/candidate/dashboard",
+    // }),
     getCandidateInviteJobDetail: builder.query<
       ApiResponse<CandidateInviteJobDetail>,
       number
@@ -38,6 +94,12 @@ export const candidateApi = baseApi.injectEndpoints({
 });
 
 export const {
+  useCandidateSignupMutation,
+  useCandidateForgotPasswordMutation,
+  useCandidateResetPasswordMutation,
+  useCandidateResendVerificationMutation,
+  useCandidateUpdateProfileMutation,
+  useCandidateChangePasswordMutation,
   useGetCandidateInviteJobDetailQuery,
   useSaveAttemptMutation,
   useDecreaseRetakeMutation,

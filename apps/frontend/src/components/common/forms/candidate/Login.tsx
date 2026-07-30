@@ -11,7 +11,7 @@ import { toast } from "react-toastify";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useGoogleReCaptcha } from "react-google-recaptcha-v3";
 import { signIn } from "next-auth/react";
-import { useResendVerificationMutation } from "@/services/company";
+import { useCandidateResendVerificationMutation } from "@/services/candidate";
 
 interface FormInputs {
   email: string;
@@ -64,7 +64,7 @@ const CandidateLogin = () => {
     },
   });
   const [resendVerification, { isLoading: isResendLoading, error }] =
-    useResendVerificationMutation();
+    useCandidateResendVerificationMutation();
   const [isLoading, setIsLoading] = useState(false);
   const [isEmailVerifyPending, setIsEmailVerifyPending] =
     useState<boolean>(false);
@@ -83,6 +83,7 @@ const CandidateLogin = () => {
         recaptcha_token,
         remember: data?.isRemember,
         redirect: false,
+        role: "candidate",
       });
       if (res?.error) {
         const errorMessage = res.error || "Something went wrong!";
@@ -138,16 +139,18 @@ const CandidateLogin = () => {
           src="/images/logo.svg"
           width={160}
           height={38}
-          alt="TalentCam"
+          alt="Candenix"
           priority
         />
       </div>
 
       <div className="mb-8">
         <span className="text-xs tracking-[0.2em] text-primary">
-         CANDIDATE PORTAL
+          CANDIDATE PORTAL
         </span>
-        <h2 className="font-display text-2xl text-[#0B0C0E] mt-1 uppercase">Welcome Back</h2>
+        <h2 className="font-display text-2xl text-[#0B0C0E] mt-1 uppercase">
+          Welcome Back
+        </h2>
       </div>
 
       {isEmailVerifyPending && (

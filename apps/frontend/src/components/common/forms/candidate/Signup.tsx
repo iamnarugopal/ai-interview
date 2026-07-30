@@ -13,7 +13,7 @@ const ReactSelect = dynamic(() => import("@/components/ui/ReactSelect"), {
 });
 import { useGoogleReCaptcha } from "react-google-recaptcha-v3";
 import { useGetCountriesQuery } from "@/services/common";
-import { useSignupMutation } from "@/services/company";
+import { useCandidateSignupMutation } from "@/services/candidate";
 import { SelectDataProps } from "@/types/common";
 
 interface FormInputs {
@@ -30,7 +30,7 @@ interface FormInputs {
 const Signup = () => {
   const { executeRecaptcha } = useGoogleReCaptcha();
   const { data: phoneCodeList } = useGetCountriesQuery();
-  const [signup, { isLoading, error }] = useSignupMutation();
+  const [signup, { isLoading, error }] = useCandidateSignupMutation();
   const router = useRouter();
   const {
     register,
@@ -59,7 +59,7 @@ const Signup = () => {
       const res = await signup(body).unwrap();
       if (res?.success) {
         toast.success(res?.message);
-        router.push("/login");
+        router.push("/candidate/login");
       } else {
         throw new Error(res?.message);
       }
@@ -77,16 +77,18 @@ const Signup = () => {
           src="/images/logo.svg"
           width={160}
           height={38}
-          alt="TalentCam"
+          alt="Candenix"
           priority
         />
       </div>
 
       <div className="mb-8">
         <span className="text-xs tracking-[0.2em] text-primary">
-         CREATE ACCOUNT
+          CREATE ACCOUNT
         </span>
-        <h2 className="font-display text-2xl text-[#0B0C0E] mt-1 uppercase">Join Candenix</h2>
+        <h2 className="font-display text-2xl text-[#0B0C0E] mt-1 uppercase">
+          Join Candenix
+        </h2>
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)}>
@@ -202,6 +204,23 @@ const Signup = () => {
                   placeholder="Phone Code"
                   instanceId="phone_code"
                   onChange={field.onChange}
+                  isBottomBorderOnly
+                  styles={{
+                    control: (baseStyles, state) => ({
+                      ...baseStyles,
+                      backgroundColor: "transparent",
+                      boxShadow: "none",
+                      border: "none",
+                      borderRadius: 0,
+                      borderBottom: state.isFocused
+                        ? "2px solid #000"
+                        : "2px solid var(--input)",
+                      "&:hover": {
+                        borderColor: "none",
+                      },
+                      minHeight: "40px",
+                    }),
+                  }}
                 />
               )}
             />
@@ -251,7 +270,10 @@ const Signup = () => {
           </div>
           <div className="w-full p-2 text-center text-sm text-[#6B6D70]">
             Already have an account?{" "}
-            <Link  className="text-primary font-semibold underline decoration-primary underline-offset-4" href="/candidate/login">
+            <Link
+              className="text-primary font-semibold underline decoration-primary underline-offset-4"
+              href="/candidate/login"
+            >
               Login
             </Link>
           </div>

@@ -13,6 +13,7 @@ declare module "next-auth/jwt" {
     phone_number?: string;
     country?: any;
     profile_picture?: string;
+    role?: string;
   }
 }
 
@@ -33,6 +34,7 @@ declare module "next-auth" {
       accessToken?: string;
       accessTokenExpires?: number;
       profile_picture?: string;
+      role?: string;
     };
   }
   interface User extends AppUser {
@@ -49,5 +51,6 @@ declare module "next-auth" {
     };
     token?: string;
     profile_picture?: string;
+    role?: string;
   }
 }

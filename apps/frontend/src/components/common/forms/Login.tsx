@@ -56,6 +56,7 @@ const Login = () => {
         recaptcha_token,
         remember: data?.isRemember,
         redirect: false,
+        role: "company",
       });
       if (res?.error) {
         const errorMessage = res.error || "Something went wrong!";

@@ -6,7 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useForm, SubmitHandler } from "react-hook-form";
 import { toast } from "react-toastify";
-import { useForgotPasswordMutation } from "@/services/company";
+import { useCandidateForgotPasswordMutation } from "@/services/candidate";
 
 interface FormInputs {
   email: string;
@@ -19,7 +19,7 @@ const ForgotPassword = () => {
     reset,
     formState: { errors },
   } = useForm<FormInputs>();
-  const [forgotPassword, { isLoading, error }] = useForgotPasswordMutation();
+  const [forgotPassword, { isLoading, error }] = useCandidateForgotPasswordMutation();
 
   const onSubmit: SubmitHandler<FormInputs> = async (data) => {
     try {
@@ -45,7 +45,7 @@ const ForgotPassword = () => {
           src="/images/logo.svg"
           width={160}
           height={38}
-          alt="TalentCam"
+          alt="Candenix"
           priority
         />
       </div>

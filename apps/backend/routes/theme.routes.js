@@ -5,19 +5,19 @@ export default async function themeRoutes(app) {
 
   app.post(
     "/",
-    { preHandler: [app.authenticate] },
+    { preHandler: [app.authenticateCompany] },
     themeController.createTheme,
   );
-  app.get("/", { preHandler: [app.authenticate] }, themeController.getThemes);
-  app.get("/:id", { preHandler: [app.authenticate] }, themeController.getTheme);
+  app.get("/", { preHandler: [app.authenticateCompany] }, themeController.getThemes);
+  app.get("/:id", { preHandler: [app.authenticateCompany] }, themeController.getTheme);
   app.patch(
     "/:id",
-    { preHandler: [app.authenticate] },
+    { preHandler: [app.authenticateCompany] },
     themeController.updateTheme,
   );
   app.delete(
     "/:id",
-    { preHandler: [app.authenticate] },
+    { preHandler: [app.authenticateCompany] },
     themeController.deleteTheme,
   );
 }

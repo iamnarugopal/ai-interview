@@ -14,18 +14,25 @@ export const authOptions: NextAuthOptions = {
         password: {},
         recaptcha_token: {},
         remember: {},
+        role: {},
       },
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) {
           throw new Error("Missing credentials");
         }
+        const isCandidate = credentials.role === "candidate";
+
+        const endpoint = isCandidate
+          ? `${process.env.NEXT_PUBLIC_API_BASEPATH}/candidate/login`
+          : `${process.env.NEXT_PUBLIC_API_BASEPATH}/auth/login`;
+
         const body = {
           email: credentials?.email,
           password: credentials.password,
           recaptcha_token: credentials?.recaptcha_token,
           remember: credentials?.remember,
         };
-        const res = await fetch("http://localhost:5000/api/auth/login", {
+        const res = await fetch(endpoint, {
           method: "POST",
           body: JSON.stringify(body),
           headers: {
@@ -39,6 +46,7 @@ export const authOptions: NextAuthOptions = {
         return {
           ...data.data,
           id: String(data.data.id),
+          role: credentials.role,
         };
       },
     }),
@@ -55,6 +63,7 @@ export const authOptions: NextAuthOptions = {
   callbacks: {
     async jwt({ token, user, trigger, session }) {
       if (user) {
+        token.role = user.role;
         token.id = user.id;
         token.organization_name = user.organization_name;
         token.first_name = user.first_name;
@@ -110,6 +119,7 @@ export const authOptions: NextAuthOptions = {
           accessToken: token.accessToken as string,
           profile_picture: token.profile_picture as string,
           accessTokenExpires: token.accessTokenExpires as number,
+          role: token.role as "company" | "candidate",
         };
       }
       return session;

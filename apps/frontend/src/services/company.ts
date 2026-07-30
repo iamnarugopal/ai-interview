@@ -1,10 +1,10 @@
 import { ApiResponse } from "@/types/common";
 import { baseApi } from "./baseRTK";
-import { Company, DashboardDataResponse, SignupPayload } from "@/types/company";
+import { Company, DashboardDataResponse, CompanySignupPayload } from "@/types/company";
 
 export const companyApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    signup: builder.mutation<ApiResponse, SignupPayload>({
+    signup: builder.mutation<ApiResponse, CompanySignupPayload>({
       query: (data) => ({
         url: "/auth/signup",
         method: "POST",

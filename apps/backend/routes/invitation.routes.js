@@ -5,32 +5,32 @@ export default async function invitationRoutes(app) {
 
   app.post(
     "/",
-    { preHandler: [app.authenticate] },
+    { preHandler: [app.authenticateCompany] },
     invitationController.createInvitation,
   );
   app.get(
     "/",
-    { preHandler: [app.authenticate] },
+    { preHandler: [app.authenticateCompany] },
     invitationController.getInvitations,
   );
   app.delete(
     "/:id",
-    { preHandler: [app.authenticate] },
+    { preHandler: [app.authenticateCompany] },
     invitationController.deleteInvitation,
   );
   app.patch(
     "/update-status/:id",
-    { preHandler: [app.authenticate] },
+    { preHandler: [app.authenticateCompany] },
     invitationController.updateInvitationStatus,
   );
   app.patch(
     "/save-review",
-    { preHandler: [app.authenticate] },
+    { preHandler: [app.authenticateCompany] },
     invitationController.saveReview,
   );
   app.get(
     "/attempt-detail/:job_unique_id/:invite_unique_id",
-    { preHandler: [app.authenticate] },
+    { preHandler: [app.authenticateCompany] },
     invitationController.getAttemptDetail,
   );
 }

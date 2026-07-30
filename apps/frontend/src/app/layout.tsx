@@ -12,16 +12,16 @@ const websiteUrl =
   process.env.NEXT_PUBLIC_WEBSITE_URL || "http://localhost:3000";
 
 export const metadata: Metadata = {
-  title: "TalentCam | Intelligent Hiring Starts Here",
-  description: "TalentCam | Intelligent Hiring Starts Here",
+  title: "Candenix | Intelligent Hiring Starts Here",
+  description: "Candenix | Intelligent Hiring Starts Here",
   metadataBase: new URL(websiteUrl),
   openGraph: {
     type: "website",
     locale: "en_US",
-    siteName: "TalentCam",
+    siteName: "Candenix",
   },
   twitter: {
-    site: "@TalentCam",
+    site: "@Candenix",
     card: "summary_large_image",
   },
 };

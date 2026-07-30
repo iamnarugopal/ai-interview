@@ -184,7 +184,7 @@ export default function authService(app) {
       const expires = new Date(Date.now() + 1 * 60 * 60 * 1000); // 1 hour
 
       await app.mysql.query(
-        `INSERT INTO password_reset_tokens 
+        `INSERT INTO company_password_reset_tokens
     (email, company_id, password_reset_token, password_reset_expires) 
     VALUES (?, ?, ?, ?)`,
         [email, user?.id, token, expires],
@@ -194,7 +194,7 @@ export default function authService(app) {
     resetPassword: async (token, newPassword) => {
       const [rows] = await app.mysql.query(
         `SELECT company_id, password_reset_expires 
-     FROM password_reset_tokens 
+     FROM company_password_reset_tokens 
      WHERE password_reset_token = ?`,
         [token],
       );
@@ -222,7 +222,7 @@ export default function authService(app) {
       );
 
       await app.mysql.query(
-        `DELETE FROM password_reset_tokens 
+        `DELETE FROM company_password_reset_tokens 
         WHERE password_reset_token = ?`,
         [token],
       );
