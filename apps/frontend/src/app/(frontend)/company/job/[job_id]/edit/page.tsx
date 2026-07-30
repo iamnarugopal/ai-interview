@@ -28,7 +28,9 @@ import {
 import {
   CandidateMaxAnswerLengthPerQuestion,
   CandidateThinkingTime,
+  EmploymentTypeList,
   QuestionRetakes,
+  WorkModeList,
 } from "@/utils/constant";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -76,13 +78,6 @@ const EditJobPage = ({ params }: { params: Promise<{ job_id: string }> }) => {
       candidate_max_ans_time: "120",
       theme_id: "0",
       question_retakes: "0",
-      questions: [
-        {
-          question: "",
-          question_explanation: "",
-          sort: "1",
-        },
-      ],
     },
   });
   const {
@@ -122,23 +117,11 @@ const EditJobPage = ({ params }: { params: Promise<{ job_id: string }> }) => {
     id?: number | undefined;
     index?: number | null;
   } | null>(null);
-  const [isQuestionDeleting, setIsQuestionDeleting] = useState(false);
-
-  const {
-    fields: questionFields,
-    append: appendQuestion,
-    remove: removeQuestion,
-    move,
-  } = useFieldArray({
-    control,
-    name: "questions",
-  });
 
   const onJobSubmit: SubmitHandler<JobFormInputs> = async (data) => {
     try {
       const body: UploadJobPayload = {
         ...data,
-        intro_video_library_id: Number(data.intro_video_library_id),
         theme_id: data.theme_id != "0" ? Number(data.theme_id) : null,
         question_retakes: data.question_retakes,
         candidate_thinking_time: data.candidate_thinking_time,
@@ -146,13 +129,6 @@ const EditJobPage = ({ params }: { params: Promise<{ job_id: string }> }) => {
         tags: data.tags?.map((item) => ({
           tag: item.tag,
           ...(item.id ? { id: Number(item.id) } : {}),
-        })),
-        questions: data.questions?.map((q) => ({
-          ...(q.id ? { id: Number(q.id) } : {}),
-          video_library_id: Number(q.video_library_id),
-          question: q.question,
-          question_explanation: q.question_explanation,
-          sort: Number(q.sort),
         })),
       };
       const res = await updateJob({
@@ -196,81 +172,6 @@ const EditJobPage = ({ params }: { params: Promise<{ job_id: string }> }) => {
     setSelectedQuestion(null);
   };
 
-  const appendField = () => {
-    appendQuestion({
-      video_library_id: "",
-      question: "",
-      question_explanation: "",
-      sort: String(fields.length + 1),
-    });
-  };
-
-  const removeField = (i: number) => {
-    removeQuestion(i);
-  };
-
-  const deleteQuestion = async () => {
-    if (!selectedQuestion?.id) {
-      if (!!selectedQuestion?.index) {
-        removeField(Number(selectedQuestion?.index));
-        questionDeleteConfirmModalClose();
-      }
-    } else {
-      try {
-        const res = await deleteJobQuestion(
-          String(selectedQuestion?.id),
-        ).unwrap();
-        console.log(res);
-        if (res?.success) {
-          toast.success(res?.message);
-
-          if (!!selectedQuestion?.index) {
-            removeField(Number(selectedQuestion?.index));
-            questionDeleteConfirmModalClose();
-          }
-        } else {
-          throw new Error(res?.message);
-        }
-      } catch (err: any) {
-        console.error(err);
-        toast.error(err.message || err || "Something went wrong!");
-      }
-    }
-  };
-
-  const sensors = useSensors(
-    useSensor(PointerSensor),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    }),
-  );
-
-  const reorder = (fields: any[], startIndex: number, endIndex: number) => {
-    const result = [...fields]; // Create a shallow copy of the array
-    const [removed] = result.splice(startIndex, 1); // Remove the item from the source index
-    result.splice(endIndex, 0, removed); // Insert it at the destination index
-    return result;
-  };
-
-  function handleDragEnd(event: DragEndEvent) {
-    const { active, over } = event;
-    if (over && active.id !== over.id) {
-      const fields = getValues()?.questions;
-      const oldIndex = active?.data?.current?.sortable?.index;
-      const newIndex = over?.data?.current?.sortable?.index;
-      // move(oldIndex, newIndex);
-      const reorderedFields = reorder(fields, oldIndex, newIndex);
-      const updatedFields = reorderedFields?.map((field, index) => ({
-        ...field,
-        sort: String(index + 1),
-      }));
-      reset({
-        ...methods.getValues(), // Preserve existing form values
-        questions: updatedFields, // Update the `questions` field with reordered data
-      });
-    }
-  }
-
   useEffect(() => {
     dispatch(handleFormDirty(isDirty));
     // Add event listeners
@@ -303,29 +204,12 @@ const EditJobPage = ({ params }: { params: Promise<{ job_id: string }> }) => {
       candidate_max_ans_time: String(job?.candidate_max_ans_time),
       theme_id: job?.theme_id === null ? "0" : String(job?.theme_id),
       question_retakes: String(job?.question_retakes),
-      intro_video_library_id: String(job?.intro_video_library_id),
-      questions:
-        job?.job_questions?.length > 0
-          ? job?.job_questions?.map((question) => {
-              if (question?.video) {
-                videoMap.set(question.video.id, question.video);
-              }
-              return {
-                id: Number(question?.id),
-                video_library_id: String(question?.video_library_id),
-                question: question?.question,
-                question_explanation: question?.question_explanation,
-                sort: String(question?.sort),
-              };
-            })
-          : [
-              {
-                video_library_id: "",
-                question: "",
-                question_explanation: "",
-                sort: "1",
-              },
-            ],
+      employment_type: job?.employment_type,
+      work_mode: job?.work_mode,
+      experience_min: Number(job?.experience_min),
+      experience_max: Number(job?.experience_max),
+      location: job?.location ?? "",
+      openings: Number(job?.openings),
     };
     const uniqueVideos = Array.from(videoMap.values());
     setJobVideos((prev) => [...prev, ...uniqueVideos]);
@@ -340,368 +224,420 @@ const EditJobPage = ({ params }: { params: Promise<{ job_id: string }> }) => {
 
   return (
     <>
-      <section className="py-5 pb-1 lg:py-6 bg-gray-50">
+      <section className="py-5 lg:py-6 bg-gray-50">
         <div className="container">
+          <div className="flex gap-2 justify-between flex-col sm:flex-row mb-4">
+            <div className="flex flex-wrap gap-2">
+              <h5 className="">Create New Job</h5>
+            </div>
+            <div className="shrink">
+              <Button size="sm" asChild>
+                <Link href={`/company/job/${resolvedParams?.job_id}/invites`}>
+                  Manage Candidates
+                </Link>
+              </Button>
+            </div>{" "}
+          </div>
           <FormProvider {...methods}>
             <form onSubmit={handleSubmit(onJobSubmit)}>
-              <div className="bg-white border rounded-md p-5">
-                <div className="">
-                  <Input
-                    placeholder="(Write the job title here)"
-                    className={`h-auto text-4xl! py-3 focus:border focus:border-primary font-bold bg-gray-50`}
-                    {...register("title", {
-                      required: "Job title is required",
-                    })}
-                  />
-                  {errors?.title && (
-                    <div className="form-error">{errors?.title?.message}</div>
-                  )}
-                </div>
-                <div className="mt-3 flex gap-2 justify-between flex-col sm:flex-row">
-                  <div className="flex flex-wrap gap-2">
-                    {fields?.map((tag, i) => (
-                      <div key={tag?.id}>
-                        <span className="bg-gray-50 border rounded-md flex items-center px-3 gap-2 group focus-within:border-primary">
-                          <span>
-                            <FaTag className="mr-1" />
-                          </span>
-                          <span>
-                            <input
-                              className="w-20 bg-transparent focus:outline-none h-9"
-                              placeholder="Enter Tag"
-                              {...register(`tags.${i}.tag`, {
-                                required: "Tag is required",
-                              })}
-                            />
-                          </span>
-                          <span className="opacity-0 group-hover:opacity-100">
-                            <button
-                              type="button"
-                              className=""
-                              onClick={() => remove(i)}
-                            >
-                              <IoMdClose />
-                            </button>
-                          </span>
-                        </span>
-                        {errors?.tags?.[i]?.tag && (
-                          <div className="form-error">
-                            {errors?.tags?.[i]?.tag?.message}
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                    <Button
-                      type="button"
-                      className=""
-                      variant={"ghost"}
-                      onClick={() => append({ tag: "" })}
-                    >
-                      <FaPlusCircle className="mr-1" />
-                      Add Tags
-                    </Button>
-                  </div>
-                  <div className="shrink">
-                    <Button size="sm" asChild>
-                      <Link
-                        href={`/company/job/${resolvedParams?.job_id}/invites`}
-                      >
-                        Manage Candidates
-                      </Link>
-                    </Button>
-                  </div>{" "}
-                </div>
-              </div>
               <div className="bg-white border rounded-md p-5 mt-5">
-                <div className="flex flex-col gap-5 lg:flex-row">
-                  <div className="flex flex-col gap-5 lg:grow sm:flex-row">
-                    <div className="grow">
-                      <h4 className="font-semibold mb-3">
-                        Manage Video Interview
-                      </h4>
-                      <div className="sm:shrink-0 sm:w-1/2 lg:w-100">
-                        <Controller
-                          control={control}
-                          name="intro_video_library_id"
-                          rules={{ required: "Intro video is required" }}
-                          render={({ field: { onChange, value } }) => (
-                            <VideoRecordBox
-                              modalType="intro"
-                              value={value}
-                              setJobVideos={setJobVideos}
-                              jobVideos={jobVideos}
-                            />
-                          )}
-                        />
+                <h5 className="uppercase text-lg mb-4 tracking-wider font-semibold text-gray-500">
+                  Job Info
+                </h5>
+
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                  <div className="sm:col-span-1 lg:col-span-2 xl:col-span-2">
+                    <Label className="uppercase text-gray-400 text-xs font-semibold">
+                      Job Title <span className="text-destructive">*</span>
+                    </Label>
+                    <Input
+                      placeholder="(Write the job title here)"
+                      className={``}
+                      {...register("title", {
+                        required: "Job title is required",
+                      })}
+                    />
+                    {errors?.title && (
+                      <div className="form-error">{errors?.title?.message}</div>
+                    )}
+                  </div>
+                  <div className="sm:col-span-1 lg:col-span-2 xl:col-span-2">
+                    <Label className="uppercase text-gray-400 text-xs font-semibold">
+                      Job Tags
+                    </Label>
+                    <div>
+                      <div className="flex flex-wrap gap-2">
+                        {fields?.map((tag, i) => (
+                          <div key={tag?.id}>
+                            <span className="bg-gray-50 border rounded-md flex items-center px-3 gap-2 group focus-within:border-primary">
+                              <span>
+                                <FaTag className="mr-1" />
+                              </span>
+                              <span>
+                                <input
+                                  className="w-20 bg-transparent focus:outline-none h-9"
+                                  placeholder="Enter Tag"
+                                  {...register(`tags.${i}.tag`, {
+                                    required: "Tag is required",
+                                  })}
+                                />
+                              </span>
+                              <span className="opacity-0 group-hover:opacity-100">
+                                <button
+                                  type="button"
+                                  className="cursor-pointer"
+                                  onClick={() => remove(i)}
+                                >
+                                  <IoMdClose />
+                                </button>
+                              </span>
+                            </span>
+                            {errors?.tags?.[i]?.tag && (
+                              <div className="form-error">
+                                {errors?.tags?.[i]?.tag?.message}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+
+                        <Button
+                          type="button"
+                          className=""
+                          variant={"outline"}
+                          onClick={() => append({ tag: "" })}
+                        >
+                          <FaPlusCircle className="mr-1" />
+                          Add Tags
+                        </Button>
                       </div>
-                      {errors?.intro_video_library_id && (
-                        <div className="form-error">
-                          {errors?.intro_video_library_id?.message}
-                        </div>
-                      )}
                     </div>
                   </div>
                   <div className="">
-                    <table className="w-full border-spacing-3 border-separate xl:border-spacing-5">
-                      <tbody>
-                        <tr>
-                          <td className="w-1/2 align-top">
-                            <Label className="uppercase text-right py-1 text-gray-400 m-0 text-xs font-semibold">
-                              Candidate Thinking Time
-                            </Label>
-                          </td>
-                          <td>
-                            <Controller
-                              control={control}
-                              name="candidate_thinking_time"
-                              rules={{
-                                required: "This field is required",
-                              }}
-                              render={({ field }) => (
-                                <Select
-                                  key={field.value}
-                                  onValueChange={field.onChange}
-                                  value={field.value}
+                    <Label className="uppercase text-gray-400 text-xs font-semibold">
+                      Employment Type{" "}
+                      <span className="text-destructive">*</span>
+                    </Label>
+                    <Controller
+                      control={control}
+                      name="employment_type"
+                      rules={{ required: "This field is required" }}
+                      render={({ field }) => (
+                        <Select
+                          key={field.value}
+                          onValueChange={field.onChange}
+                          value={String(field.value) ?? "0"}
+                        >
+                          <SelectTrigger className="">
+                            <SelectValue placeholder="Select Retakes" />
+                          </SelectTrigger>
+                          <SelectContent align="end">
+                            <SelectGroup>
+                              {EmploymentTypeList?.map((item, index) => (
+                                <SelectItem
+                                  key={index}
+                                  value={String(item?.value)}
                                 >
-                                  <SelectTrigger className="">
-                                    <SelectValue placeholder="Select Time" />
-                                  </SelectTrigger>
-                                  <SelectContent align="end">
-                                    <SelectGroup>
-                                      {CandidateThinkingTime?.map(
-                                        (item, index) => (
-                                          <SelectItem
-                                            key={index}
-                                            value={String(item?.value)}
-                                          >
-                                            {item?.label}
-                                          </SelectItem>
-                                        ),
-                                      )}
-                                    </SelectGroup>
-                                  </SelectContent>
-                                </Select>
-                              )}
-                            />
+                                  {item?.label}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                    {errors?.employment_type && (
+                      <div className="form-error">
+                        {errors?.employment_type?.message}
+                      </div>
+                    )}
+                  </div>
+                  <div className="">
+                    <Label className="uppercase text-gray-400 text-xs font-semibold">
+                      Work Mode <span className="text-destructive">*</span>
+                    </Label>
+                    <Controller
+                      control={control}
+                      name="work_mode"
+                      rules={{ required: "This field is required" }}
+                      render={({ field }) => (
+                        <Select
+                          key={field.value}
+                          onValueChange={field.onChange}
+                          value={String(field.value) ?? "0"}
+                        >
+                          <SelectTrigger className="">
+                            <SelectValue placeholder="Select Retakes" />
+                          </SelectTrigger>
+                          <SelectContent align="end">
+                            <SelectGroup>
+                              {WorkModeList?.map((item, index) => (
+                                <SelectItem
+                                  key={index}
+                                  value={String(item?.value)}
+                                >
+                                  {item?.label}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                    {errors?.work_mode && (
+                      <div className="form-error">
+                        {errors?.work_mode?.message}
+                      </div>
+                    )}
+                  </div>
+                  <div className="">
+                    <Label className="uppercase text-gray-400 text-xs font-semibold">
+                      Openings <span className="text-destructive">*</span>
+                    </Label>
+                    <Input
+                      placeholder="How many openings for this role"
+                      className={``}
+                      {...register("openings", {
+                        required: "Openings is required",
+                      })}
+                    />
+                    {errors?.openings && (
+                      <div className="form-error">
+                        {errors?.openings?.message}
+                      </div>
+                    )}
+                  </div>
+                   <div className="">
+                    <Label className="uppercase text-gray-400 text-xs font-semibold">
+                      Location
+                    </Label>
+                    <Input
+                      placeholder="Enter Location"
+                      className={``}
+                      {...register("location")}
+                    />
+                  </div>
+                  <div className="">
+                    <Label className="uppercase text-gray-400 text-xs font-semibold">
+                      Experience Min
+                    </Label>
+                    <Input
+                      placeholder="Enter min experience"
+                      className={``}
+                      {...register("experience_min")}
+                    />
+                  </div>
+                  <div className="">
+                    <Label className="uppercase text-gray-400 text-xs font-semibold">
+                      Experience Max
+                    </Label>
+                    <Input
+                      placeholder="Enter max experience"
+                      className={``}
+                      {...register("experience_max")}
+                    />
+                  </div>
+                 
+                  
+                </div>
+              </div>
+              <div className="bg-white border rounded-md p-5 mt-5">
+                <h5 className="uppercase text-lg mb-4 tracking-wider font-semibold text-gray-500">
+                  Agent Config
+                </h5>
 
-                            {errors?.candidate_thinking_time && (
-                              <div className="form-error m-0 font-medium! text-xs!">
-                                {errors?.candidate_thinking_time?.message}
-                              </div>
-                            )}
-                          </td>
-                        </tr>
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                  <div>
+                    <Label className="uppercase text-gray-400 text-xs font-semibold">
+                      Candidate Thinking Time
+                    </Label>
 
-                        <tr>
-                          <td>
-                            {" "}
-                            <Label className="uppercase text-right  text-gray-400 m-0 text-xs font-semibold">
-                              Candidate Max Answer Length Per Question
-                            </Label>
-                          </td>
-                          <td>
-                            <Controller
-                              control={control}
-                              name="candidate_max_ans_time"
-                              rules={{ required: "This field is required" }}
-                              render={({ field }) => (
-                                <Select
-                                  key={field.value}
-                                  onValueChange={field.onChange}
-                                  value={field.value}
+                    <Controller
+                      control={control}
+                      name="candidate_thinking_time"
+                      rules={{
+                        required: "This field is required",
+                      }}
+                      render={({ field }) => (
+                        <Select
+                          key={field.value}
+                          onValueChange={field.onChange}
+                          value={field.value}
+                        >
+                          <SelectTrigger className="">
+                            <SelectValue placeholder="Select Time" />
+                          </SelectTrigger>
+                          <SelectContent align="end">
+                            <SelectGroup>
+                              {CandidateThinkingTime?.map((item, index) => (
+                                <SelectItem
+                                  key={index}
+                                  value={String(item?.value)}
                                 >
-                                  <SelectTrigger className="">
-                                    <SelectValue placeholder="Select Time" />
-                                  </SelectTrigger>
-                                  <SelectContent align="end">
-                                    <SelectGroup>
-                                      {CandidateMaxAnswerLengthPerQuestion?.map(
-                                        (item, index) => (
-                                          <SelectItem
-                                            key={index}
-                                            value={String(item?.value)}
-                                          >
-                                            {item?.label}
-                                          </SelectItem>
-                                        ),
-                                      )}
-                                    </SelectGroup>
-                                  </SelectContent>
-                                </Select>
+                                  {item?.label}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+
+                    {errors?.candidate_thinking_time && (
+                      <div className="form-error m-0 font-medium! text-xs!">
+                        {errors?.candidate_thinking_time?.message}
+                      </div>
+                    )}
+                  </div>
+                  <div>
+                    <Label className="uppercase text-gray-400 text-xs font-semibold">
+                      Candidate Max Answer Length Per Question
+                    </Label>
+
+                    <Controller
+                      control={control}
+                      name="candidate_max_ans_time"
+                      rules={{ required: "This field is required" }}
+                      render={({ field }) => (
+                        <Select
+                          key={field.value}
+                          onValueChange={field.onChange}
+                          value={field.value}
+                        >
+                          <SelectTrigger className="">
+                            <SelectValue placeholder="Select Time" />
+                          </SelectTrigger>
+                          <SelectContent align="end">
+                            <SelectGroup>
+                              {CandidateMaxAnswerLengthPerQuestion?.map(
+                                (item, index) => (
+                                  <SelectItem
+                                    key={index}
+                                    value={String(item?.value)}
+                                  >
+                                    {item?.label}
+                                  </SelectItem>
+                                ),
                               )}
-                            />
-                            {errors?.candidate_max_ans_time && (
-                              <div className="form-error m-0 font-medium! text-xs!">
-                                {errors?.candidate_max_ans_time?.message}
-                              </div>
-                            )}
-                          </td>
-                        </tr>
-                        <tr>
-                          <td>
-                            <Label className="uppercase text-right  text-gray-400 m-0 text-xs font-semibold">
-                              Branding Color And Logo
-                            </Label>
-                          </td>
-                          <td>
-                            <Controller
-                              control={control}
-                              name="theme_id"
-                              rules={{ required: "This field is required" }}
-                              render={({ field }) => (
-                                <Select
-                                  key={field.value}
-                                  onValueChange={field.onChange}
-                                  value={String(field.value) ?? "0"}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                    {errors?.candidate_max_ans_time && (
+                      <div className="form-error m-0 font-medium! text-xs!">
+                        {errors?.candidate_max_ans_time?.message}
+                      </div>
+                    )}
+                  </div>
+                  <div>
+                    <Label className="uppercase text-gray-400 text-xs font-semibold">
+                      Branding Color And Logo
+                    </Label>
+
+                    <Controller
+                      control={control}
+                      name="theme_id"
+                      rules={{ required: "This field is required" }}
+                      render={({ field }) => (
+                        <Select
+                          key={field.value}
+                          onValueChange={field.onChange}
+                          value={String(field.value) ?? "0"}
+                        >
+                          <SelectTrigger className="">
+                            <SelectValue placeholder="Select Theme" />
+                          </SelectTrigger>
+                          <SelectContent align="end">
+                            <SelectGroup>
+                              <SelectItem value="0">No Theme</SelectItem>
+                              {themelist?.data?.map((item, index) => (
+                                <SelectItem
+                                  key={index}
+                                  value={String(item?.id)}
                                 >
-                                  <SelectTrigger className="">
-                                    <SelectValue placeholder="Select Theme" />
-                                  </SelectTrigger>
-                                  <SelectContent align="end">
-                                    <SelectGroup>
-                                      <SelectItem value="0">
-                                        No Theme
-                                      </SelectItem>
-                                      {themelist?.data?.map((item, index) => (
-                                        <SelectItem
-                                          key={index}
-                                          value={String(item?.id)}
-                                        >
-                                          <span className="flex gap-2">
-                                            <span className="grow">
-                                              {item?.title}
-                                            </span>
-                                            {item?.logo && (
-                                              <span className="shrink-0">
-                                                <Image
-                                                  src={item?.logo}
-                                                  width={20}
-                                                  height={20}
-                                                  alt={item?.title}
-                                                />
-                                              </span>
-                                            )}
-                                          </span>
-                                        </SelectItem>
-                                      ))}
-                                    </SelectGroup>
-                                    <SelectSeparator />
-                                    <SelectGroup className="">
-                                      <NavigationButton
-                                        type="button"
-                                        className="justify-start px-2 rounded-sm text-primary"
-                                        variant={"link"}
-                                        href="/company/account/manage-theme"
-                                      >
-                                        Create a new theme
-                                      </NavigationButton>
-                                    </SelectGroup>
-                                  </SelectContent>
-                                </Select>
-                              )}
-                            />
-                            {errors?.theme_id && (
-                              <div className="form-error m-0 font-medium! text-xs!">
-                                {errors?.theme_id?.message}
-                              </div>
-                            )}
-                          </td>
-                        </tr>
-                        <tr>
-                          <td>
-                            <Label className="uppercase text-right py-2  text-gray-400 m-0 text-xs font-semibold">
-                              Question Retakes
-                            </Label>
-                          </td>
-                          <td>
-                            <Controller
-                              control={control}
-                              name="question_retakes"
-                              rules={{ required: "This field is required" }}
-                              render={({ field }) => (
-                                <Select
-                                  key={field.value}
-                                  onValueChange={field.onChange}
-                                  value={String(field.value) ?? "0"}
+                                  <span className="flex gap-2">
+                                    <span className="grow">{item?.title}</span>
+                                    {item?.logo && (
+                                      <span className="shrink-0">
+                                        <Image
+                                          src={item?.logo}
+                                          width={20}
+                                          height={20}
+                                          alt={item?.title}
+                                        />
+                                      </span>
+                                    )}
+                                  </span>
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                            <SelectSeparator />
+                            <SelectGroup className="">
+                              <NavigationButton
+                                type="button"
+                                className="justify-start px-2 rounded-sm text-primary"
+                                variant={"link"}
+                                href="/company/account/manage-theme"
+                              >
+                                Create a new theme
+                              </NavigationButton>
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                    {errors?.theme_id && (
+                      <div className="form-error m-0 font-medium! text-xs!">
+                        {errors?.theme_id?.message}
+                      </div>
+                    )}
+                  </div>
+                  <div>
+                    <Label className="uppercase text-gray-400 text-xs font-semibold">
+                      Question Retakes
+                    </Label>
+
+                    <Controller
+                      control={control}
+                      name="question_retakes"
+                      rules={{ required: "This field is required" }}
+                      render={({ field }) => (
+                        <Select
+                          key={field.value}
+                          onValueChange={field.onChange}
+                          value={String(field.value) ?? "0"}
+                        >
+                          <SelectTrigger className="">
+                            <SelectValue placeholder="Select Retakes" />
+                          </SelectTrigger>
+                          <SelectContent align="end">
+                            <SelectGroup>
+                              {QuestionRetakes?.map((item, index) => (
+                                <SelectItem
+                                  key={index}
+                                  value={String(item?.value)}
                                 >
-                                  <SelectTrigger className="">
-                                    <SelectValue placeholder="Select Retakes" />
-                                  </SelectTrigger>
-                                  <SelectContent align="end">
-                                    <SelectGroup>
-                                      {QuestionRetakes?.map((item, index) => (
-                                        <SelectItem
-                                          key={index}
-                                          value={String(item?.value)}
-                                        >
-                                          {item?.label}
-                                        </SelectItem>
-                                      ))}
-                                    </SelectGroup>
-                                  </SelectContent>
-                                </Select>
-                              )}
-                            />
-                            {errors?.question_retakes && (
-                              <div className="form-error m-0 font-medium! text-xs!">
-                                {errors?.question_retakes?.message}
-                              </div>
-                            )}
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
+                                  {item?.label}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                    {errors?.question_retakes && (
+                      <div className="form-error m-0 font-medium! text-xs!">
+                        {errors?.question_retakes?.message}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
-
-              <div className="mt-6 flex flex-col gap-4">
-                <DndContext
-                  sensors={sensors}
-                  collisionDetection={closestCenter}
-                  onDragEnd={handleDragEnd}
-                  modifiers={[restrictToVerticalAxis]}
-                >
-                  <SortableContext
-                    items={questionFields}
-                    strategy={verticalListSortingStrategy}
-                  >
-                    {questionFields.map((field, index) => (
-                      <Question
-                        key={field.id}
-                        field={field}
-                        index={index}
-                        removeField={removeField}
-                        questionLength={questionFields?.length}
-                        questionDeleteConfirmModalOpen={
-                          questionDeleteConfirmModalOpen
-                        }
-                        isQuestionDeleting={isQuestionDeleting}
-                        setJobVideos={setJobVideos}
-                        jobVideos={jobVideos}
-                      />
-                    ))}
-                  </SortableContext>
-                </DndContext>
-              </div>
-
-              <div className="mt-4">
-                <Button
-                  variant={"ghost"}
-                  className="text-lg w-full bg-white border-2 border-dashed py-3 h-auto text-gray-400 hover:border-primary hover:bg-white hover:text-primary"
-                  type="button"
-                  onClick={appendField}
-                >
-                  <FaPlus />
-                  Add question
-                </Button>
-              </div>
-
               <div className="mt-5 flex justify-center">
                 <div>
                   <Button
                     type="submit"
-                    className="px-10"
+                    className="px-10 md:px-20 md:py-3 md:h-auto uppercase text-base"
                     size={"lg"}
                     disabled={isUpdateJobLoading}
                   >
@@ -713,38 +649,6 @@ const EditJobPage = ({ params }: { params: Promise<{ job_id: string }> }) => {
           </FormProvider>
         </div>
       </section>
-      <Dialog
-        open={isQuestionDeleteConfirmModalOpen}
-        onOpenChange={questionDeleteConfirmModalClose}
-      >
-        <DialogContent className="sm:max-w-125">
-          <DialogHeader>
-            <DialogTitle>Delete</DialogTitle>
-            <DialogDescription className="mt-2">
-              Are you sure you want to delete this question?
-            </DialogDescription>
-          </DialogHeader>
-          <DialogBody>
-            <div className="flex gap-3">
-              <Button
-                onClick={deleteQuestion}
-                type="button"
-                disabled={isDeleteQuestionLoading}
-              >
-                {isDeleteQuestionLoading ? "Deleting..." : "Delete"}
-              </Button>
-              <Button
-                type="button"
-                variant={"outline"}
-                disabled={isDeleteQuestionLoading}
-                onClick={questionDeleteConfirmModalClose}
-              >
-                Close
-              </Button>
-            </div>
-          </DialogBody>
-        </DialogContent>
-      </Dialog>
     </>
   );
 };

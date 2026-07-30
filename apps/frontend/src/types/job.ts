@@ -46,6 +46,12 @@ export interface JobProps {
   intro_video: VideoProps;
   theme: ThemeProps;
   company: Company;
+  employment_type: string;
+  work_mode: string;
+  experience_min: number;
+  experience_max: number;
+  location: string;
+  openings: number;
 }
 
 export type CreateJobResponse = Pick<JobProps, "uniqueID" | "slug" | "title">;
@@ -82,14 +88,18 @@ type QuestionPayload = Omit<
 export type UploadJobPayload = Pick<
   JobProps,
   | "title"
-  | "intro_video_library_id"
   | "candidate_thinking_time"
   | "candidate_max_ans_time"
   | "theme_id"
   | "question_retakes"
+  | "employment_type"
+  | "experience_min"
+  | "experience_max"
+  | "openings"
+  | "location"
+  | "work_mode"
 > & {
   tags: TagPayload[];
-  questions: QuestionPayload[];
 };
 
 export interface JobFormQuestionInputs {
@@ -110,6 +120,10 @@ export interface JobFormInputs {
   candidate_max_ans_time: string;
   theme_id: string;
   question_retakes: string;
-  intro_video_library_id: string;
-  questions: JobFormQuestionInputs[];
+  employment_type: string;
+  work_mode: string;
+  experience_min: number;
+  experience_max: number;
+  location: string;
+  openings: number;
 }

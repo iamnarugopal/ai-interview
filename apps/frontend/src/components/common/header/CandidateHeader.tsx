@@ -58,34 +58,6 @@ const CandidateHeader = () => {
             </div>
             <div className="shrink-0 py-2 lg:py-5">
               <ul className="flex items-center sm:gap-4">
-                <li className="hidden lg:block">
-                  <NavigationButton
-                    href="/company/jobs"
-                    variant={"ghost"}
-                    className="text-gray-500 text-base hover:text-primary hover:bg-warning_light"
-                  >
-                    Jobs
-                  </NavigationButton>
-                </li>
-                <li className="hidden lg:block">
-                  <NavigationButton
-                    href="/company/video-gallery"
-                    variant={"ghost"}
-                    className="text-gray-500 text-base hover:text-primary hover:bg-warning_light"
-                  >
-                    Video Library
-                  </NavigationButton>
-                </li>
-                <li className="hidden lg:block">
-                  <NavigationButton
-                    href={`/company/account/manage-theme`}
-                    variant={"ghost"}
-                    className="text-gray-500 text-base hover:text-primary hover:bg-warning_light"
-                  >
-                    Manage Theme
-                  </NavigationButton>
-                </li>
-                <li className="text-gray-300 hidden lg:block">|</li>
                 <li>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -115,42 +87,6 @@ const CandidateHeader = () => {
                         My Account
                       </DropdownMenuLabel>
                       <DropdownMenuGroup>
-                        <DropdownMenuItem
-                          className="cursor-pointer py-2 px-3 lg:hidden"
-                          asChild
-                        >
-                          <NavigationButton
-                            className="w-full justify-start"
-                            variant={"ghost"}
-                            href={`/company/account/jobs`}
-                          >
-                            <BsBriefcase /> Jobs
-                          </NavigationButton>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          className="cursor-pointer py-2 px-3 lg:hidden"
-                          asChild
-                        >
-                          <NavigationButton
-                            className="w-full justify-start"
-                            variant={"ghost"}
-                            href="/company/video-gallery"
-                          >
-                            <BsCameraVideo /> Video Library
-                          </NavigationButton>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          className="cursor-pointer py-2 px-3 lg:hidden"
-                          asChild
-                        >
-                          <NavigationButton
-                            className="w-full justify-start"
-                            variant={"ghost"}
-                            href={`/company/account/manage-theme`}
-                          >
-                            <MdOutlineColorLens /> Manage Theme
-                          </NavigationButton>
-                        </DropdownMenuItem>
                         <DropdownMenuItem
                           className="cursor-pointer py-2 px-3"
                           asChild

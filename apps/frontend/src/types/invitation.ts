@@ -27,6 +27,33 @@ export interface Invitation {
   country_dial: string;
 }
 
+export interface CandidateInvitation {
+  id: number;
+  uniqueId: string;
+  slug: string;
+  company_id: number;
+  title: string;
+  employment_type: string;
+  experience_min: number;
+  experience_max: number;
+  work_mode: string;
+  location: string;
+  openings: number;
+  description: string | null;
+  created_at: string;
+  updated_at: string;
+  is_active: number;
+  deleted_at: null;
+  candidate_thinking_time: number;
+  candidate_max_ans_time: number;
+  theme_id: null;
+  question_retakes: number;
+  invitation_id: number;
+  invitation_status: number;
+  expiry_date: string;
+  invited_at: string;
+}
+
 export interface GetInvitationResponse {
   invitations: Invitation[];
   invitedCount: number;

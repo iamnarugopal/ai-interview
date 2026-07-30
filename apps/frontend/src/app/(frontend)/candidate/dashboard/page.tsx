@@ -1,4 +1,13 @@
+"use client";
+
+import { useCandidateGetDashboardDataQuery } from "@/services/candidate";
+import { InterviewCard } from "./InterviewCard";
+
 const Dashboard = () => {
+  const { data: dashboardData } = useCandidateGetDashboardDataQuery();
+
+  console.log("dashboardData", dashboardData);
+
   return (
     <section className="py-6 lg:py-10 bg-linear-to-b from-slate-50 to-slate-100 min-h-[80vh]">
       <div className="container">
@@ -13,6 +22,12 @@ const Dashboard = () => {
             Complete your interviews, track your applications, and showcase your
             skills—all from one place.
           </p>
+        </div>
+
+        <div className="grid gap-6">
+          {dashboardData?.data?.jobs?.map((job) => (
+            <InterviewCard key={job.invitation_id} job={job} />
+          ))}
         </div>
       </div>
     </section>

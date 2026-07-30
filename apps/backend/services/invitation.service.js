@@ -33,20 +33,6 @@ export default function invitationService(app) {
           );
         }
 
-        const [questions] = await conn.query(
-          `SELECT id 
-   FROM job_questions 
-   WHERE job_id = ?`,
-          [job_id],
-        );
-
-        if (questions.length === 0) {
-          throw Object.assign(
-            new Error("Add at least one question before sending an invitation"),
-            { statusCode: 400 },
-          );
-        }
-
         const invitationUniqueID = await generateSafeUniqueID(
           app.mysql,
           "invitations",
@@ -69,17 +55,6 @@ export default function invitationService(app) {
             1,
             expiryDate,
           ],
-        );
-        const job = jobs[0];
-        const values = questions.map((q) => [
-          inviteRes.insertId, // invite_id
-          q.id, // question_id
-          job.question_retakes,
-        ]);
-        await conn.query(
-          `INSERT INTO invite_retakes (invite_id, question_id, retakes)
-   VALUES ?`,
-          [values],
         );
         return true;
       });

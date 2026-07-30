@@ -20,7 +20,7 @@ const CandidateInvitedCard: React.FC<CandidateInvitedCardProps> = ({
   isDeleteLoading,
 }) => {
   const { copied, copyToClipboard } = useCopyToClipboard();
-  const URL = `${process.env.NEXT_PUBLIC_WEBSITE_URL}/interview/${item?.uniqueId}`;
+  const URL = `${process.env.NEXT_PUBLIC_WEBSITE_URL}/candidate/interview/${item?.uniqueId}`;
   const isExpired =
     new Date(item?.expiry_date).getTime() < new Date().getTime();
 

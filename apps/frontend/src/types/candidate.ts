@@ -1,7 +1,7 @@
 import { Country } from "./common";
 import { Company } from "./company";
-import { Invitation } from "./invitation";
-import { JobProps } from "./job";
+import { CandidateInvitation, Invitation } from "./invitation";
+import { JobProps, JobWithInvitationCountProps } from "./job";
 
 export interface BaseUser {
   id: number;
@@ -47,3 +47,7 @@ export interface DecreaseRetakeResponse {
 
 export type VideoStatus =
   "loading" | "loaded" | "watching" | "playing" | "pause" | "completed";
+
+export interface CandidateDashboardDataResponse {
+  jobs: CandidateInvitation[];
+}

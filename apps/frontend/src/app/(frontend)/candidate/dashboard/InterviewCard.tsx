@@ -1,0 +1,103 @@
+import { Briefcase, Calendar, Clock, MapPin, Monitor } from "lucide-react";
+
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  FaBriefcase,
+  FaCalendarCheck,
+  FaClock,
+  FaLocationDot,
+  FaLaptop,
+  FaCirclePlay,
+} from "react-icons/fa6";
+
+export function InterviewCard({ job }: { job: any }) {
+  return (
+    <Card className="w-full p-0 transition-shadow hover:shadow-md">
+      <CardContent className="p-6">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+          {/* Left */}
+          <div className="flex-1">
+            <div className="mb-4 flex items-center gap-3">
+              <h2 className="text-xl font-semibold">{job.title}</h2>
+
+              <Badge variant="secondary">Available</Badge>
+            </div>
+
+            {/* Job Details */}
+            <div className="flex flex-wrap gap-x-6 gap-y-3 text-sm text-muted-foreground">
+              <div className="flex items-center gap-2">
+                <FaBriefcase className="size-4 text-primary" />
+                <span className="capitalize">
+                  {job.employment_type.replace("_", " ")}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <FaLaptop className="size-4 text-primary" />
+                <span className="capitalize">
+                  {job.work_mode.replace("_", " ")}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <FaBriefcase className="size-4 text-primary" />
+                <span>
+                  {job.experience_min} - {job.experience_max} Years
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <FaLocationDot className="size-4 text-primary" />
+                <span>{job.location || "Location not specified"}</span>
+              </div>
+            </div>
+
+            {/* Dates */}
+            <div className="mt-5 flex flex-wrap gap-8">
+              <div className="flex items-start gap-3">
+                <FaCalendarCheck className="mt-1 text-primary" />
+
+                <div>
+                  <p className="text-xs text-muted-foreground">
+                    Invitation Date
+                  </p>
+                  <p className="font-medium">
+                    {new Date(job.invited_at).toLocaleDateString()}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3">
+                <FaClock className="mt-1 text-destructive" />
+
+                <div>
+                  <p className="text-xs text-muted-foreground">Expires On</p>
+                  <p className="font-medium">
+                    {new Date(job.expiry_date).toLocaleDateString()}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Right */}
+          <div className="flex items-center">
+            <Button size="lg" className="gap-2">
+              <FaCirclePlay />
+              Start Interview
+            </Button>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}

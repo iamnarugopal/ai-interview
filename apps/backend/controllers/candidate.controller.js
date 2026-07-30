@@ -162,8 +162,8 @@ export default function candidateController(app) {
       return reply.send({ data: user });
     },
     getDashboardData: async (req, reply) => {
-      const companyId = req.user.id;
-      const data = await app.candidateService.getDashboardData(companyId);
+      const candidate = req.user;
+      const data = await app.candidateService.getDashboardData(candidate);
       return reply.send({ data });
     },
     fetchDetail: async (req, reply) => {

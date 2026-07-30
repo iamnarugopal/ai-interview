@@ -346,135 +346,117 @@ const JobInvitePage = () => {
                       <h5 className="font-semibold mb-4 md:mb-6">
                         Candidate Information
                       </h5>
-                      {jobData?.data?.job_questions &&
-                      jobData?.data?.job_questions?.length > 0 ? (
-                        <form onSubmit={handleSubmit(onSubmit)}>
-                          <div className="flex flex-wrap -m-2">
-                            <div className="w-full sm:w-1/2 md:w-1/3 2xl:w-2/12 p-2">
-                              <Label>
-                                First Name{" "}
-                                <span className="text-destructive">*</span>
-                              </Label>
-                              <Input
-                                type="text"
-                                {...register("first_name", {
-                                  required: "First name is required",
-                                })}
-                              />
-                              {errors?.first_name && (
-                                <div className="form-error">
-                                  {errors?.first_name?.message}
-                                </div>
-                              )}
-                            </div>
-                            <div className="w-full sm:w-1/2 md:w-1/3  2xl:w-2/12 p-2">
-                              <Label>
-                                Last Name{" "}
-                                <span className="text-destructive">*</span>
-                              </Label>
-                              <Input
-                                type="text"
-                                {...register("last_name", {
-                                  required: "Last name is required",
-                                })}
-                              />
-                              {errors?.last_name && (
-                                <div className="form-error">
-                                  {errors?.last_name?.message}
-                                </div>
-                              )}
-                            </div>
-                            <div className="w-full md:w-1/3  2xl:w-auto 2xl:grow p-2">
-                              <Label>
-                                Email{" "}
-                                <span className="text-destructive">*</span>
-                              </Label>
-                              <Input
-                                type="email"
-                                {...register("email", {
-                                  required: "Email is required",
-                                })}
-                              />
-                              {errors?.email && (
-                                <div className="form-error">
-                                  {errors?.email?.message}
-                                </div>
-                              )}
-                            </div>
-                            <div className="w-full sm:w-1/2 md:w-1/3 2xl:w-2/12 p-2">
-                              <Label>
-                                Phone Code{" "}
-                                <span className="text-destructive">*</span>
-                              </Label>
-                              <Controller
-                                control={control}
-                                name="phone_code"
-                                rules={{ required: "Phone code is required" }}
-                                render={({ field }) => (
-                                  <ReactSelect
-                                    {...field}
-                                    options={phoneCodeList}
-                                    placeholder="Select Phone Code"
-                                    instanceId="phone_code"
-                                  />
-                                )}
-                              />
-                              {errors.phone_code &&
-                                typeof errors.phone_code.message ===
-                                  "string" && (
-                                  <div className="form-error">
-                                    {errors.phone_code.message}
-                                  </div>
-                                )}
-                            </div>
-                            <div className="w-full sm:w-1/2 md:w-1/3  2xl:w-2/12 p-2">
-                              <Label>
-                                Phone Number{" "}
-                                <span className="text-destructive">*</span>
-                              </Label>
-                              <Input
-                                type="text"
-                                {...register("phone_number", {
-                                  required: "Phone number is required",
-                                  pattern: {
-                                    value: /^[0-9]{6,15}$/,
-                                    message: "Enter valid phone number only",
-                                  },
-                                })}
-                              />
-                              {errors?.phone_number && (
-                                <div className="form-error">
-                                  {errors?.phone_number?.message}
-                                </div>
-                              )}
-                            </div>
-                            <div className="w-full md:w-1/3 xl:w-3/12  2xl:w-auto p-2">
-                              <div className="h-5.5 hidden md:block"></div>
-                              <Button
-                                size={"lg"}
-                                type="submit"
-                                disabled={isCreateInvitationLoading}
-                              >
-                                {isCreateInvitationLoading
-                                  ? "Inviting..."
-                                  : "Invite candidate"}
-                              </Button>
-                            </div>
+                      <form onSubmit={handleSubmit(onSubmit)}>
+                        <div className="flex flex-wrap -m-2">
+                          <div className="w-full sm:w-1/2 md:w-1/3 2xl:w-2/12 p-2">
+                            <Label>
+                              First Name{" "}
+                              <span className="text-destructive">*</span>
+                            </Label>
+                            <Input
+                              type="text"
+                              {...register("first_name", {
+                                required: "First name is required",
+                              })}
+                            />
+                            {errors?.first_name && (
+                              <div className="form-error">
+                                {errors?.first_name?.message}
+                              </div>
+                            )}
                           </div>
-                        </form>
-                      ) : (
-                        <div className="bg-warning_light border rounded p-4 italic">
-                          To invite the candidate, Please add the interview
-                          questions first.{" "}
-                          <Link
-                            href={`/company/job/${jobData?.data?.uniqueID}/edit`}
-                            className="text-primary font-bold hover:underline"
-                          >
-                            Click here
-                          </Link>{" "}
-                          to add the questions.
+                          <div className="w-full sm:w-1/2 md:w-1/3  2xl:w-2/12 p-2">
+                            <Label>
+                              Last Name{" "}
+                              <span className="text-destructive">*</span>
+                            </Label>
+                            <Input
+                              type="text"
+                              {...register("last_name", {
+                                required: "Last name is required",
+                              })}
+                            />
+                            {errors?.last_name && (
+                              <div className="form-error">
+                                {errors?.last_name?.message}
+                              </div>
+                            )}
+                          </div>
+                          <div className="w-full md:w-1/3  2xl:w-auto 2xl:grow p-2">
+                            <Label>
+                              Email <span className="text-destructive">*</span>
+                            </Label>
+                            <Input
+                              type="email"
+                              {...register("email", {
+                                required: "Email is required",
+                              })}
+                            />
+                            {errors?.email && (
+                              <div className="form-error">
+                                {errors?.email?.message}
+                              </div>
+                            )}
+                          </div>
+                          <div className="w-full sm:w-1/2 md:w-1/3 2xl:w-2/12 p-2">
+                            <Label>
+                              Phone Code{" "}
+                              <span className="text-destructive">*</span>
+                            </Label>
+                            <Controller
+                              control={control}
+                              name="phone_code"
+                              rules={{ required: "Phone code is required" }}
+                              render={({ field }) => (
+                                <ReactSelect
+                                  {...field}
+                                  options={phoneCodeList}
+                                  placeholder="Select Phone Code"
+                                  instanceId="phone_code"
+                                />
+                              )}
+                            />
+                            {errors.phone_code &&
+                              typeof errors.phone_code.message === "string" && (
+                                <div className="form-error">
+                                  {errors.phone_code.message}
+                                </div>
+                              )}
+                          </div>
+                          <div className="w-full sm:w-1/2 md:w-1/3  2xl:w-2/12 p-2">
+                            <Label>
+                              Phone Number{" "}
+                              <span className="text-destructive">*</span>
+                            </Label>
+                            <Input
+                              type="text"
+                              {...register("phone_number", {
+                                required: "Phone number is required",
+                                pattern: {
+                                  value: /^[0-9]{6,15}$/,
+                                  message: "Enter valid phone number only",
+                                },
+                              })}
+                            />
+                            {errors?.phone_number && (
+                              <div className="form-error">
+                                {errors?.phone_number?.message}
+                              </div>
+                            )}
+                          </div>
+                          <div className="w-full md:w-1/3 xl:w-3/12  2xl:w-auto p-2">
+                            <div className="h-5.5 hidden md:block"></div>
+                            <Button
+                              type="submit"
+                              disabled={isCreateInvitationLoading}
+                            >
+                              {isCreateInvitationLoading
+                                ? "Inviting..."
+                                : "Invite candidate"}
+                            </Button>
+                          </div>
                         </div>
-                      )}
+                      </form>
                     </div>
                     {!!invitationList?.data?.invitations &&
                     invitationList?.data?.invitations?.length > 0 ? (

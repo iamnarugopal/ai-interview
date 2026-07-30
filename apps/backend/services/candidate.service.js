@@ -328,6 +328,32 @@ export default function candidateService(app) {
       const user = await getUserByField("u.id", userId);
       return formatUser(user);
     },
+    getDashboardData: async (candidate) => {
+      try {
+        console.log(candidate);
+        
+        const [jobs] = await app.mysql.query(
+          `
+      SELECT
+        j.*,
+        i.id AS invitation_id,
+        i.status AS invitation_status,
+        i.expiry_date,
+        i.created_at AS invited_at
+      FROM invitations i
+      INNER JOIN jobs j ON j.id = i.job_id
+      WHERE i.email = ?
+      ORDER BY i.created_at DESC
+      `,
+          [candidate.email],
+        );
+
+        return { jobs };
+      } catch (error) {
+        console.error("Dashboard data fetch error:", error);
+        throw error;
+      }
+    },
     getJobDetail: async (inviteUniqueId) => {
       const [rows] = await app.mysql.query(
         `SELECT 

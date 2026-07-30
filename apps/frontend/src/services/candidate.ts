@@ -4,6 +4,7 @@ import {
   SaveAttemptResponse,
   CandidateSignupPayload,
   BaseUser,
+  CandidateDashboardDataResponse,
 } from "@/types/candidate";
 import { baseApi } from "./baseRTK";
 import { ApiResponse } from "@/types/common";
@@ -61,9 +62,9 @@ export const candidateApi = baseApi.injectEndpoints({
         body: data,
       }),
     }),
-    // getDashboardData: builder.query<ApiResponse<DashboardDataResponse>, void>({
-    //   query: () => "/candidate/dashboard",
-    // }),
+    candidateGetDashboardData: builder.query<ApiResponse<CandidateDashboardDataResponse>, void>({
+      query: () => "/candidate/dashboard",
+    }),
     getCandidateInviteJobDetail: builder.query<
       ApiResponse<CandidateInviteJobDetail>,
       number
@@ -100,6 +101,7 @@ export const {
   useCandidateResendVerificationMutation,
   useCandidateUpdateProfileMutation,
   useCandidateChangePasswordMutation,
+  useCandidateGetDashboardDataQuery,
   useGetCandidateInviteJobDetailQuery,
   useSaveAttemptMutation,
   useDecreaseRetakeMutation,

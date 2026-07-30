@@ -64,7 +64,16 @@ export default function jobService(app) {
     return data;
   };
   const service = {
-    createJob: async (companyId, { title }) => {
+    createJob: async (companyId, data) => {
+      const {
+        title,
+        employment_type,
+        work_mode,
+        experience_min,
+        experience_max,
+        location,
+        openings,
+      } = data;
       const [existing] = await app.mysql.query(
         `SELECT id FROM jobs WHERE company_id = ? AND title = ? AND deleted_at IS NULL`,
         [companyId, title],
@@ -82,6 +91,23 @@ export default function jobService(app) {
         "uniqueID",
       );
       const slug = generateSlug(title);
+
+      // const [result] = await app.mysql.query(
+      //   `INSERT INTO jobs (uniqueID, slug, company_id, title, is_active, employment_type, work_mode, experience_min, experience_max, location, openings)
+      //    VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)`,
+      //   [
+      //     uniqueID,
+      //     slug,
+      //     companyId,
+      //     title,
+      //     employment_type,
+      //     work_mode,
+      //     experience_min,
+      //     experience_max,
+      //     location,
+      //     openings,
+      //   ],
+      // );
 
       const [result] = await app.mysql.query(
         `INSERT INTO jobs (uniqueID, slug, company_id, title, is_active)
@@ -294,6 +320,12 @@ export default function jobService(app) {
             "theme_id",
             "question_retakes",
             "is_active",
+            "employment_type",
+            "work_mode",
+            "experience_min",
+            "experience_max",
+            "location",
+            "openings",
           ];
           const jobFields = [];
           const jobValues = [];

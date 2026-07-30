@@ -2,21 +2,17 @@ export default function themeController(app) {
   return {
     createJob: async (req, reply) => {
       const companyId = req.user.id;
-      const { title } = req.body;
+      const body = req.body;
+      const title = body.title;
 
       if (!title || !title.trim()) {
         return reply.code(400).send({ message: "Title is required" });
       }
 
-      const job = await app.jobService.createJob(companyId, { title });
+      const job = await app.jobService.createJob(companyId, body);
 
-      return reply.code(201).send({
-        data: {
-          id: job.id,
-          uniqueID: job.uniqueID,
-          slug: job.slug,
-          title: job.title,
-        },
+      return reply.send({
+        data: job,
         message: "Job created successfully!",
       });
     },
@@ -52,9 +48,10 @@ export default function themeController(app) {
       const job = await app.jobService.updateJobStatus(companyId, uniqueID);
       return reply.send({
         data: job,
-        message: job.is_active == 1
-          ? "Job activated successfully"
-          : "Job deactivated successfully",
+        message:
+          job.is_active == 1
+            ? "Job activated successfully"
+            : "Job deactivated successfully",
       });
     },
     deleteJob: async (req, reply) => {
