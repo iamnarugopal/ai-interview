@@ -1,7 +1,10 @@
-// useMediaRecorderCore.ts
-
 import { MediaDevicesState } from "@/types/video";
 import { useCallback, useEffect, useRef, useState } from "react";
+
+interface GetStreamOptions {
+  videoDeviceId?: string;
+  audioDeviceId?: string;
+}
 
 export const useMediaRecorderCore = () => {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -9,16 +12,15 @@ export const useMediaRecorderCore = () => {
   const chunksRef = useRef<Blob[]>([]);
   const isCancelledRef = useRef(false);
 
-  const selectedVideoDeviceRef = useRef<string | null>(null);
-  const selectedAudioDeviceRef = useRef<string | null>(null);
-  const initialPermissionHandledRef = useRef(false);
-
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const micLevelRafRef = useRef<number | null>(null);
 
-  const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
+  const selectedVideoDeviceRef = useRef<string | null>(null);
+  const selectedAudioDeviceRef = useRef<string | null>(null);
+
   const [stream, setStream] = useState<MediaStream | null>(null);
+
   const [devices, setDevices] = useState<MediaDevicesState>({
     videoInputs: [],
     audioInputs: [],
@@ -32,46 +34,48 @@ export const useMediaRecorderCore = () => {
     null,
   );
 
+  const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
+
   const [isRecording, setIsRecording] = useState(false);
-  const [isPermissionGranted, setIsPermissionGranted] = useState(false);
 
   const [micLevel, setMicLevel] = useState(0);
   const [isMicVerified, setIsMicVerified] = useState(false);
+
   const [error, setError] = useState<string | null>(null);
 
-  const setVideoDeviceSync = (deviceId: string) => {
-    selectedVideoDeviceRef.current = deviceId;
-    setSelectedVideoDevice(deviceId);
-  };
-
-  const setAudioDeviceSync = (deviceId: string) => {
-    selectedAudioDeviceRef.current = deviceId;
-    setSelectedAudioDevice(deviceId);
-  };
+  // ---------------------------------------------------------
+  // Devices
+  // ---------------------------------------------------------
 
   const getDevices = useCallback(async () => {
+    if (!navigator.mediaDevices?.enumerateDevices) {
+      throw new Error("Media devices are not supported.");
+    }
+
     const allDevices = await navigator.mediaDevices.enumerateDevices();
 
-    const videoInputs = allDevices.filter((d) => d.kind === "videoinput");
+    const videoInputs = allDevices.filter(
+      (device) => device.kind === "videoinput",
+    );
 
-    const audioInputs = allDevices.filter((d) => d.kind === "audioinput");
+    const audioInputs = allDevices.filter(
+      (device) => device.kind === "audioinput",
+    );
 
-    setDevices({ videoInputs, audioInputs });
+    setDevices({
+      videoInputs,
+      audioInputs,
+    });
 
-    return { videoInputs, audioInputs };
+    return {
+      videoInputs,
+      audioInputs,
+    };
   }, []);
 
-  useEffect(() => {
-    if (devices.videoInputs.length && !selectedVideoDeviceRef.current) {
-      setVideoDeviceSync(devices.videoInputs[0].deviceId);
-    }
-  }, [devices.videoInputs]);
-
-  useEffect(() => {
-    if (devices.audioInputs.length && !selectedAudioDeviceRef.current) {
-      setAudioDeviceSync(devices.audioInputs[0].deviceId);
-    }
-  }, [devices.audioInputs]);
+  // ---------------------------------------------------------
+  // Stop microphone analyser
+  // ---------------------------------------------------------
 
   const stopMicAnalysis = useCallback(() => {
     if (micLevelRafRef.current !== null) {
@@ -79,125 +83,309 @@ export const useMediaRecorderCore = () => {
       micLevelRafRef.current = null;
     }
 
-    if (audioContextRef.current) {
-      audioContextRef.current.close();
-      audioContextRef.current = null;
+    analyserRef.current?.disconnect();
+    analyserRef.current = null;
+
+    const context = audioContextRef.current;
+
+    audioContextRef.current = null;
+
+    if (context && context.state !== "closed") {
+      context.close().catch(() => {});
     }
 
-    analyserRef.current = null;
     setMicLevel(0);
   }, []);
 
+  // ---------------------------------------------------------
+  // Microphone analyser
+  // ---------------------------------------------------------
+
   const startMicAnalysis = useCallback(
-    (mediaStream: MediaStream) => {
+    async (mediaStream: MediaStream) => {
       stopMicAnalysis();
 
+      setMicLevel(0);
+      setIsMicVerified(false);
+
+      const audioTrack = mediaStream.getAudioTracks()[0];
+
+      if (!audioTrack) {
+        setError("No microphone audio track found.");
+        return;
+      }
+
       try {
-        const ctx = new AudioContext();
-        const source = ctx.createMediaStreamSource(mediaStream);
-        const analyser = ctx.createAnalyser();
+        const AudioContextClass =
+          window.AudioContext ||
+          (
+            window as typeof window & {
+              webkitAudioContext?: typeof AudioContext;
+            }
+          ).webkitAudioContext;
+
+        if (!AudioContextClass) {
+          setError("Audio analysis is not supported by this browser.");
+          return;
+        }
+
+        const audioContext = new AudioContextClass();
+
+        if (audioContext.state === "suspended") {
+          await audioContext.resume();
+        }
+
+        const source = audioContext.createMediaStreamSource(mediaStream);
+
+        const analyser = audioContext.createAnalyser();
 
         analyser.fftSize = 256;
+        analyser.smoothingTimeConstant = 0.8;
+
         source.connect(analyser);
 
-        audioContextRef.current = ctx;
+        audioContextRef.current = audioContext;
         analyserRef.current = analyser;
 
         const dataArray = new Uint8Array(analyser.frequencyBinCount);
 
-        const tick = () => {
+        const detectMicrophone = () => {
+          if (!analyserRef.current || audioContext.state === "closed") {
+            return;
+          }
+
           analyser.getByteFrequencyData(dataArray);
 
-          const avg = dataArray.reduce((a, b) => a + b, 0) / dataArray.length;
+          let sum = 0;
 
-          const level = Math.min(100, Math.round((avg / 128) * 100));
+          for (let i = 0; i < dataArray.length; i++) {
+            sum += dataArray[i];
+          }
+
+          const average = sum / dataArray.length;
+
+          // Convert microphone volume into 0 → 100
+          const level = Math.min(100, Math.round((average / 100) * 100));
 
           setMicLevel(level);
 
+          // Candidate actually spoke
           if (level > 5) {
             setIsMicVerified(true);
           }
 
-          micLevelRafRef.current = requestAnimationFrame(tick);
+          micLevelRafRef.current = requestAnimationFrame(detectMicrophone);
         };
 
-        micLevelRafRef.current = requestAnimationFrame(tick);
-      } catch {}
+        detectMicrophone();
+      } catch (error) {
+        console.error("Microphone analyser error:", error);
+
+        setError("Unable to test microphone.");
+      }
     },
     [stopMicAnalysis],
   );
 
-  const getStream = useCallback(async (): Promise<MediaStream> => {
-    setError(null);
+  // ---------------------------------------------------------
+  // Stop current stream
+  // ---------------------------------------------------------
 
-    try {
-      const newStream = await navigator.mediaDevices.getUserMedia({
-        video: selectedVideoDeviceRef.current
-          ? {
-              deviceId: {
-                exact: selectedVideoDeviceRef.current,
+  const stopCurrentStream = useCallback(() => {
+    if (!streamRef.current) return;
+
+    streamRef.current.getTracks().forEach((track) => track.stop());
+
+    streamRef.current = null;
+
+    setStream(null);
+  }, []);
+
+  // ---------------------------------------------------------
+  // Get stream
+  // ---------------------------------------------------------
+
+  const getStream = useCallback(
+    async (options: GetStreamOptions = {}): Promise<MediaStream> => {
+      setError(null);
+
+      const videoDeviceId =
+        options.videoDeviceId || selectedVideoDeviceRef.current;
+
+      const audioDeviceId =
+        options.audioDeviceId || selectedAudioDeviceRef.current;
+
+      try {
+        /*
+         * Stop analyser BEFORE replacing the stream.
+         */
+        stopMicAnalysis();
+
+        stopCurrentStream();
+
+        setIsMicVerified(false);
+        setMicLevel(0);
+
+        const constraints: MediaStreamConstraints = {
+          video: videoDeviceId
+            ? {
+                deviceId: {
+                  exact: videoDeviceId,
+                },
+              }
+            : true,
+
+          audio: audioDeviceId
+            ? {
+                deviceId: {
+                  exact: audioDeviceId,
+                },
+
+                echoCancellation: true,
+                noiseSuppression: true,
+                autoGainControl: true,
+              }
+            : {
+                echoCancellation: true,
+                noiseSuppression: true,
+                autoGainControl: true,
               },
-            }
-          : true,
-        audio: selectedAudioDeviceRef.current
-          ? {
-              deviceId: {
-                exact: selectedAudioDeviceRef.current,
-              },
-            }
-          : true,
-      });
+        };
+
+        const newStream =
+          await navigator.mediaDevices.getUserMedia(constraints);
+
+        streamRef.current = newStream;
+        setStream(newStream);
+
+        /*
+         * Once permission is granted, device labels become
+         * available.
+         */
+        const availableDevices = await getDevices();
+
+        const actualVideoTrack = newStream.getVideoTracks()[0];
+
+        const actualAudioTrack = newStream.getAudioTracks()[0];
+
+        /*
+         * Browser may choose the default device on the first
+         * permission request.
+         */
+        const actualVideoDeviceId =
+          actualVideoTrack?.getSettings().deviceId ||
+          videoDeviceId ||
+          availableDevices.videoInputs[0]?.deviceId ||
+          null;
+
+        const actualAudioDeviceId =
+          actualAudioTrack?.getSettings().deviceId ||
+          audioDeviceId ||
+          availableDevices.audioInputs[0]?.deviceId ||
+          null;
+
+        selectedVideoDeviceRef.current = actualVideoDeviceId;
+
+        selectedAudioDeviceRef.current = actualAudioDeviceId;
+
+        setSelectedVideoDevice(actualVideoDeviceId);
+        setSelectedAudioDevice(actualAudioDeviceId);
+
+        await startMicAnalysis(newStream);
+
+        return newStream;
+      } catch (err: unknown) {
+        const domError = err as DOMException;
+
+        console.error("getUserMedia error:", domError);
+
+        switch (domError.name) {
+          case "NotAllowedError":
+            setError(
+              "Camera or microphone permission was blocked. Please allow access and try again.",
+            );
+            break;
+
+          case "NotFoundError":
+            setError("No camera or microphone was found.");
+            break;
+
+          case "NotReadableError":
+            setError(
+              "Your camera or microphone is being used by another application.",
+            );
+            break;
+
+          case "OverconstrainedError":
+            setError(
+              "The selected camera or microphone is no longer available.",
+            );
+            break;
+
+          case "SecurityError":
+            setError("Camera and microphone require a secure connection.");
+            break;
+
+          default:
+            setError("Unable to access your camera and microphone.");
+        }
+
+        throw err;
+      }
+    },
+    [getDevices, startMicAnalysis, stopCurrentStream, stopMicAnalysis],
+  );
+
+  // ---------------------------------------------------------
+  // Switch camera
+  // ---------------------------------------------------------
+
+  const setVideoDevice = useCallback(
+    async (deviceId: string) => {
+      selectedVideoDeviceRef.current = deviceId;
+      setSelectedVideoDevice(deviceId);
+
+      /*
+       * Only restart if we already have permission/stream.
+       */
+      if (streamRef.current) {
+        await getStream({
+          videoDeviceId: deviceId,
+          audioDeviceId: selectedAudioDeviceRef.current || undefined,
+        });
+      }
+    },
+    [getStream],
+  );
+
+  // ---------------------------------------------------------
+  // Switch microphone
+  // ---------------------------------------------------------
+
+  const setAudioDevice = useCallback(
+    async (deviceId: string) => {
+      selectedAudioDeviceRef.current = deviceId;
+      setSelectedAudioDevice(deviceId);
 
       if (streamRef.current) {
-        streamRef.current.getTracks().forEach((track) => track.stop());
+        await getStream({
+          videoDeviceId: selectedVideoDeviceRef.current || undefined,
+          audioDeviceId: deviceId,
+        });
       }
+    },
+    [getStream],
+  );
 
-      streamRef.current = newStream;
-      setStream(newStream);
-      setIsPermissionGranted(true);
-
-      await getDevices();
-      startMicAnalysis(newStream);
-
-      return newStream;
-    } catch (err: unknown) {
-      const domErr = err as DOMException;
-
-      if (domErr.name === "NotAllowedError") {
-        setError("Permission blocked. Please allow camera & microphone.");
-      } else if (domErr.name === "NotFoundError") {
-        setError("No camera or microphone found.");
-      } else {
-        setError("Something went wrong accessing media.");
-      }
-
-      throw err;
-    }
-  }, [getDevices, startMicAnalysis]);
-
-  useEffect(() => {
-    if (!isPermissionGranted) return;
-
-    if (!initialPermissionHandledRef.current) {
-      initialPermissionHandledRef.current = true;
-      return;
-    }
-
-    if (!selectedVideoDeviceRef.current && !selectedAudioDeviceRef.current) {
-      return;
-    }
-
-    getStream();
-  }, [
-    selectedVideoDevice,
-    selectedAudioDevice,
-    isPermissionGranted,
-    getStream,
-  ]);
+  // ---------------------------------------------------------
+  // Recording
+  // ---------------------------------------------------------
 
   const startRecording = useCallback((): Promise<Blob> => {
     return new Promise((resolve, reject) => {
-      if (!streamRef.current) {
+      const currentStream = streamRef.current;
+
+      if (!currentStream) {
         reject(new Error("No active stream"));
         return;
       }
@@ -211,68 +399,94 @@ export const useMediaRecorderCore = () => {
           "video/webm;codecs=vp9,opus",
           "video/webm;codecs=vp8,opus",
           "video/webm",
-          "video/mp4",
         ].find((type) => MediaRecorder.isTypeSupported(type)) ?? "";
 
-      const recorder = new MediaRecorder(
-        streamRef.current,
-        mimeType ? { mimeType } : undefined,
-      );
+      try {
+        const recorder = new MediaRecorder(
+          currentStream,
+          mimeType
+            ? {
+                mimeType,
+              }
+            : undefined,
+        );
 
-      recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) {
-          chunksRef.current.push(e.data);
-        }
-      };
+        recorder.ondataavailable = (event) => {
+          if (event.data.size > 0) {
+            chunksRef.current.push(event.data);
+          }
+        };
 
-      recorder.onstop = () => {
-        if (isCancelledRef.current) {
-          reject(new Error("Recording cancelled"));
-          return;
-        }
+        recorder.onstop = () => {
+          setIsRecording(false);
 
-        const blob = new Blob(chunksRef.current, {
-          type: mimeType || "video/webm",
-        });
+          if (isCancelledRef.current) {
+            reject(new Error("Recording cancelled"));
 
-        setRecordedBlob(blob);
-        resolve(blob);
-      };
+            return;
+          }
 
-      recorder.onerror = (e) => reject(e);
+          const blob = new Blob(chunksRef.current, {
+            type: recorder.mimeType || "video/webm",
+          });
 
-      recorder.start(1000);
+          setRecordedBlob(blob);
 
-      mediaRecorderRef.current = recorder;
-      setIsRecording(true);
+          resolve(blob);
+        };
+
+        recorder.onerror = () => {
+          setIsRecording(false);
+
+          reject(new Error("An error occurred while recording."));
+        };
+
+        recorder.start(1000);
+
+        mediaRecorderRef.current = recorder;
+
+        setIsRecording(true);
+      } catch (err) {
+        reject(err);
+      }
     });
   }, []);
 
   const stopRecording = useCallback(() => {
-    if (
-      mediaRecorderRef.current &&
-      mediaRecorderRef.current.state !== "inactive"
-    ) {
-      mediaRecorderRef.current.stop();
-    }
+    const recorder = mediaRecorderRef.current;
 
-    setIsRecording(false);
+    if (recorder && recorder.state !== "inactive") {
+      recorder.stop();
+    }
   }, []);
 
   const cancelRecording = useCallback(() => {
     isCancelledRef.current = true;
 
-    if (
-      mediaRecorderRef.current &&
-      mediaRecorderRef.current.state !== "inactive"
-    ) {
-      mediaRecorderRef.current.stop();
+    const recorder = mediaRecorderRef.current;
+
+    if (recorder && recorder.state !== "inactive") {
+      recorder.stop();
     }
 
+    mediaRecorderRef.current = null;
     chunksRef.current = [];
+
     setRecordedBlob(null);
     setIsRecording(false);
   }, []);
+
+  const resetRecording = useCallback(() => {
+    isCancelledRef.current = true;
+
+    chunksRef.current = [];
+
+    setRecordedBlob(null);
+  }, []);
+
+  // ---------------------------------------------------------
+  // File
+  // ---------------------------------------------------------
 
   const getFile = useCallback(
     (filename = "recording.webm"): File | null => {
@@ -285,49 +499,72 @@ export const useMediaRecorderCore = () => {
     [recordedBlob],
   );
 
-  const resetRecording = useCallback(() => {
-    isCancelledRef.current = true;
-    chunksRef.current = [];
-    setRecordedBlob(null);
-  }, []);
+  // ---------------------------------------------------------
+  // Cleanup
+  // ---------------------------------------------------------
 
   const cleanup = useCallback(() => {
     cancelRecording();
 
+    stopMicAnalysis();
+    stopCurrentStream();
+
     mediaRecorderRef.current = null;
 
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((track) => track.stop());
-
-      streamRef.current = null;
-    }
-
-    stopMicAnalysis();
-
-    setStream(null);
-    setIsPermissionGranted(false);
     setIsMicVerified(false);
-    initialPermissionHandledRef.current = false;
-  }, [cancelRecording, stopMicAnalysis]);
+    setMicLevel(0);
+    setError(null);
+  }, [cancelRecording, stopCurrentStream, stopMicAnalysis]);
+
+  // ---------------------------------------------------------
+  // Device plugged/unplugged
+  // ---------------------------------------------------------
+
+  useEffect(() => {
+    if (!navigator.mediaDevices) return;
+
+    const handleDeviceChange = () => {
+      getDevices().catch(console.error);
+    };
+
+    navigator.mediaDevices.addEventListener("devicechange", handleDeviceChange);
+
+    return () => {
+      navigator.mediaDevices.removeEventListener(
+        "devicechange",
+        handleDeviceChange,
+      );
+    };
+  }, [getDevices]);
 
   return {
     stream,
     devices,
+
     selectedVideoDevice,
     selectedAudioDevice,
-    setVideoDevice: setVideoDeviceSync,
-    setAudioDevice: setAudioDeviceSync,
+
+    setVideoDevice,
+    setAudioDevice,
+
     isRecording,
+
     micLevel,
     isMicVerified,
+
     recordedBlob,
+
+    getStream,
+
     startRecording,
     stopRecording,
     cancelRecording,
     resetRecording,
+
     getFile,
-    getStream,
+
     cleanup,
+
     error,
   };
 };

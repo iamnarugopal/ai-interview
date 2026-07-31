@@ -330,31 +330,38 @@ export default function candidateService(app) {
     },
     getDashboardData: async (candidate) => {
       try {
-        console.log(candidate);
-        
-        const [jobs] = await app.mysql.query(
+        const [invitations] = await app.mysql.query(
           `
-      SELECT
-        j.*,
-        i.id AS invitation_id,
-        i.status AS invitation_status,
-        i.expiry_date,
-        i.created_at AS invited_at
-      FROM invitations i
-      INNER JOIN jobs j ON j.id = i.job_id
-      WHERE i.email = ?
-      ORDER BY i.created_at DESC
+      SELECT *
+      FROM invitations
+      WHERE LOWER(email) = LOWER(?)
+      ORDER BY created_at DESC
       `,
           [candidate.email],
         );
 
-        return { jobs };
+        const data = await Promise.all(
+          invitations.map(async (invite) => {
+            const job = await app.jobService.getJobById(invite.company_id, {
+              id: invite.job_id,
+            });
+
+            return {
+              invite,
+              job,
+            };
+          }),
+        );
+
+        return {
+          jobs: data,
+        };
       } catch (error) {
         console.error("Dashboard data fetch error:", error);
         throw error;
       }
     },
-    getJobDetail: async (inviteUniqueId) => {
+    getJobDetail: async (candidate, inviteUniqueId) => {
       const [rows] = await app.mysql.query(
         `SELECT 
       i.id, 
@@ -374,9 +381,12 @@ export default function candidateService(app) {
    FROM invitations i
    LEFT JOIN countries c ON i.phone_code = c.id
    WHERE i.uniqueId = ?
+   AND LOWER(i.email) = LOWER(?)
    LIMIT 1`,
-        [inviteUniqueId],
+        [inviteUniqueId, candidate.email],
       );
+
+      console.log("candidate", rows, inviteUniqueId, ">>>>>>>>>>>>");
 
       if (rows.length === 0) {
         const error = new Error("Invitation not found");

@@ -78,7 +78,8 @@ export default function candidateController(app) {
     forgotPassword: async (req, reply) => {
       const { email } = req.body;
 
-      const { token, first_name } = await app.candidateService.forgotPassword(email);
+      const { token, first_name } =
+        await app.candidateService.forgotPassword(email);
 
       const resetUrl = `${app.config.FRONTEND_URL}/candidate/reset-password?token=${token}`;
 
@@ -105,7 +106,11 @@ export default function candidateController(app) {
     changePassword: async (req, reply) => {
       const userId = req.user.id;
       const { old_password, new_password } = req.body;
-      await app.candidateService.changePassword(userId, old_password, new_password);
+      await app.candidateService.changePassword(
+        userId,
+        old_password,
+        new_password,
+      );
       return reply.send({ message: "Password changed successfully" });
     },
     getProfile: async (req, reply) => {
@@ -167,13 +172,20 @@ export default function candidateController(app) {
       return reply.send({ data });
     },
     fetchDetail: async (req, reply) => {
+      const candidate = req.user;
       const { inviteUniqueId } = req.params;
-      const data = await app.candidateService.getJobDetail(inviteUniqueId);
+      console.log(inviteUniqueId);
+      
+      const data = await app.candidateService.getJobDetail(
+        candidate,
+        inviteUniqueId,
+      );
       return reply.send({
         data: data,
       });
     },
     saveAttempt: async (req, reply) => {
+      const candidate = req.user;
       const parts = req.parts();
       let fileBuffer = null;
       let fileName = null;
@@ -206,6 +218,7 @@ export default function candidateController(app) {
       });
     },
     decreaseRetake: async (req, reply) => {
+      const candidate = req.user;
       const { invite_id, question_id } = req.body;
       const data = await app.candidateService.decreaseRetake({
         invite_id,

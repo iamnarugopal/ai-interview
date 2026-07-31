@@ -18,8 +18,16 @@ import {
   FaLaptop,
   FaCirclePlay,
 } from "react-icons/fa6";
+import Link from "next/link";
+import { CandidateDashboardJobDataResponse } from "@/types/candidate";
 
-export function InterviewCard({ job }: { job: any }) {
+export function InterviewCard({
+  data,
+}: {
+  data: CandidateDashboardJobDataResponse;
+}) {
+  const job = data?.job;
+
   return (
     <Card className="w-full p-0 transition-shadow hover:shadow-md">
       <CardContent className="p-6">
@@ -27,7 +35,7 @@ export function InterviewCard({ job }: { job: any }) {
           {/* Left */}
           <div className="flex-1">
             <div className="mb-4 flex items-center gap-3">
-              <h2 className="text-xl font-semibold">{job.title}</h2>
+              <h2 className="text-xl font-semibold">{job?.title}</h2>
 
               <Badge variant="secondary">Available</Badge>
             </div>
@@ -71,7 +79,7 @@ export function InterviewCard({ job }: { job: any }) {
                     Invitation Date
                   </p>
                   <p className="font-medium">
-                    {new Date(job.invited_at).toLocaleDateString()}
+                    {new Date(data?.invite?.created_at).toLocaleDateString()}
                   </p>
                 </div>
               </div>
@@ -82,7 +90,7 @@ export function InterviewCard({ job }: { job: any }) {
                 <div>
                   <p className="text-xs text-muted-foreground">Expires On</p>
                   <p className="font-medium">
-                    {new Date(job.expiry_date).toLocaleDateString()}
+                    {new Date(data?.invite?.expiry_date).toLocaleDateString()}
                   </p>
                 </div>
               </div>
@@ -91,9 +99,11 @@ export function InterviewCard({ job }: { job: any }) {
 
           {/* Right */}
           <div className="flex items-center">
-            <Button size="lg" className="gap-2">
-              <FaCirclePlay />
-              Start Interview
+            <Button size="lg" className="gap-2" asChild>
+              <Link href={`/candidate/interview/${data?.invite?.uniqueId}`}>
+                <FaCirclePlay />
+                Start Interview
+              </Link>
             </Button>
           </div>
         </div>

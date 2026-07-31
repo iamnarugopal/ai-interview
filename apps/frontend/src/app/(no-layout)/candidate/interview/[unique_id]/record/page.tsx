@@ -22,6 +22,15 @@ import { useCandidateRecorder } from "@/hooks/useCandidateRecorder";
 import Loader from "@/components/ui/loader";
 import { useDispatch } from "react-redux";
 import { candidateApi } from "@/services/candidate";
+import {
+  FaBriefcase,
+  FaBuilding,
+  FaCircle,
+  FaClock,
+  FaMicrophone,
+  FaPhoneSlash,
+  FaVolumeHigh,
+} from "react-icons/fa6";
 
 interface RecordProps {
   params: Promise<{ unique_id: string }>;
@@ -447,267 +456,224 @@ const Record: React.FC<RecordProps> = ({ params }) => {
   const isLowTime = timeLeft <= 10;
 
   return (
-    <section className="bg-gray-50 py-10 lg:py-20 min-h-screen items-center flex">
-      <div className="container">
-        <div className="bg-white rounded-lg shadow-2xl p-5 sm:p-10">
-          {isJobDetailLoading ? (
-            <InvitationShimmer />
-          ) : (
-            <>
-              {/* Logo */}
-              <div className="mb-5 md:mb-10 flex">
-                <Image
-                  src={
-                    jobDetail?.data?.jobDetail?.theme?.logo ||
-                    "/images/logo.svg"
-                  }
-                  width={200}
-                  height={60}
-                  alt="Logo"
-                  priority
-                  className="h-15 w-auto object-contain"
-                  sizes="(max-width: 768px) 100px, 200px"
-                />
-              </div>
+    <div className="min-h-screen bg-gray-50">
+      {/* Header */}
+      <header className="border-b bg-white">
+        <div className="container flex min-h-16 items-center justify-between gap-5 py-3">
+          <div className="min-w-0">
+            <h1 className="truncate text-base font-semibold text-gray-950">
+              Next.js Developer
+            </h1>
 
-              <div className="flex flex-col gap-5 lg:gap-10 lg:grow md:flex-row">
-                {/* ── Video column ── */}
-                <div className="w-full md:w-1/2 shrink-0 relative">
-                  {/* Question video */}
-                  <div
-                    className="w-full transition-transform aspect-3/2 ease-in duration-500 rounded-md overflow-hidden bg-gray-100 relative"
-                    style={{
-                      transformOrigin: "left",
-                      transform: isQuestionVideoEnded
-                        ? "perspective(800px) translateY(-30px) rotateY(10deg) scale(0.9)"
-                        : "none",
-                    }}
-                  >
-                    <video
-                      ref={questionVideoRef}
-                      className="w-full h-full block border-none object-cover"
-                      onEnded={handleQuestionVideoEnd}
-                      playsInline
-                      preload="auto"
-                    />
-                    <div
-                      className={`bg-black w-full h-full transition-opacity absolute inset-0 pointer-events-none ${
-                        isQuestionVideoEnded ? "opacity-30" : "opacity-0"
-                      }`}
-                    />
-                  </div>
+            <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
+              <span className="flex items-center gap-1.5">
+                <FaBuilding />
+                Candenix
+              </span>
 
-                  {/* Answer preview — slides in after question video ends */}
-                  <div
-                    className={`aspect-3/2 transition-all ease-in duration-500 rounded-md overflow-hidden bg-gray-100 absolute bottom-0 right-0 z-20 ${
-                      isQuestionVideoEnded ? "block" : "hidden"
-                    }`}
-                    style={{ width: "80%" }}
-                  >
-                    <video
-                      ref={answerVideoRef}
-                      className="w-full h-full object-cover"
-                      style={{ transform: "scaleX(-1)" }}
-                      autoPlay
-                      playsInline
-                      muted
-                    />
+              <span className="flex items-center gap-1.5">
+                <FaBriefcase />
+                Full Time
+              </span>
+            </div>
+          </div>
 
-                    {/* Uploading overlay */}
-                    {isSubmitting && (
-                      <div className="bg-black/40 w-full h-full absolute inset-0 grid place-items-center z-30">
-                        <Loader
-                          loaderText="Uploading..."
-                          loaderClass="text-white"
-                        />
-                      </div>
-                    )}
-
-                    {/* REC badge */}
-                    {isRecording && (
-                      <>
-                        <div className="absolute bottom-3 left-3 z-10 flex gap-2">
-                          <div className="bg-black text-white px-2 py-1 text-xs rounded-md flex gap-1 items-center">
-                            <span className="w-2 h-2 bg-destructive inline-block rounded-full animate-pulse" />
-                            REC
-                          </div>
-                          <Badge className="bg-black text-white hover:bg-black">
-                            {formatSecondsToMMSS(recordingTime)}
-                          </Badge>
-                        </div>
-                        <div className="absolute bottom-3 right-3 z-10">
-                          <Badge
-                            className={
-                              isLowTime
-                                ? "bg-destructive ... animate-pulse"
-                                : "bg-black ..."
-                            }
-                          >
-                            {formatSecondsToMMSS(timeLeft)}
-                          </Badge>
-                        </div>
-                      </>
-                    )}
-
-                    {/* Thinking overlay */}
-                    {showThinkingOverlay && (
-                      <div className="bg-black/50 w-full h-full absolute inset-0 grid place-items-center z-10">
-                        <div className="text-white font-semibold text-center">
-                          <span className="block text-xl">
-                            Think about your answer...
-                          </span>
-                          <span className="text-5xl block mt-2">
-                            {thinkingLeft}
-                          </span>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Pre-recording countdown overlay (after Answer Now click) */}
-                    {showPreRecordingOverlay && (
-                      <div className="bg-black/50 w-full h-full absolute inset-0 grid place-items-center z-10">
-                        <div className="text-white font-semibold text-center">
-                          <span className="block text-xl">
-                            Recording starts in
-                          </span>
-                          <span className="text-5xl block mt-2">
-                            {countdownValue}
-                          </span>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* ── Info + controls column ── */}
-                <div className="md:grow flex flex-col">
-                  {/* Question counter + retakes */}
-                  <div className="flex gap-3 mb-3 md:mb-6 items-center">
-                    <div className="grow">
-                      <h6 className="font-semibold">
-                        Question{" "}
-                        {currentQuestionIndex !== null
-                          ? currentQuestionIndex + 1
-                          : 0}{" "}
-                        of {questions.length}
-                      </h6>
-                    </div>
-                    {currentRetake?.retakes != "0" && (
-                      <div className="shrink-0">
-                        <Badge variant="secondary">
-                          {currentRetake?.retakes === "unlimited"
-                            ? "Unlimited Retakes"
-                            : `${currentRetake?.retakes ?? 0} Retakes left`}
-                        </Badge>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Question text */}
-                  <div>
-                    <h5 className="font-semibold mb-2">
-                      {currentQuestion?.question}
-                    </h5>
-                    <p className="text-gray-600">
-                      {currentQuestion?.question_explanation}
-                    </p>
-                  </div>
-
-                  {/* ── Action buttons ── */}
-                  <div className="pt-6 flex flex-wrap gap-3 items-center">
-                    {/*
-                      Change 1: "Start Now" — only visible on very first load,
-                      disappears permanently after the first click.
-                    */}
-                    {!hasStarted && (
-                      <Button
-                        onClick={handleStartInterview}
-                        className="rounded-full transition-opacity hover:opacity-90"
-                        size="lg"
-                        style={
-                          themeColor
-                            ? { backgroundColor: themeColor }
-                            : undefined
-                        }
-                      >
-                        Start Now
-                      </Button>
-                    )}
-
-                    {/*
-                      Change 2: "Answer Now" — visible during thinking phase
-                      (after question video ends), hidden once clicked.
-                    */}
-                    {hasStarted &&
-                      isQuestionVideoEnded &&
-                      isThinking &&
-                      !answerNowClicked && (
-                        <Button
-                          onClick={handleAnswerNow}
-                          className="rounded-full transition-opacity hover:opacity-90"
-                          size="lg"
-                          variant="outline"
-                          style={
-                            themeColor
-                              ? { borderColor: themeColor, color: themeColor }
-                              : undefined
-                          }
-                        >
-                          Answer Now
-                        </Button>
-                      )}
-
-                    {/*
-                      Change 2 + 3: "Submit Answer" — appears once Answer Now is
-                      clicked (or recording starts naturally), disabled for 3 s.
-                    */}
-                    {(isRecording || (answerNowClicked && !isThinking)) && (
-                      <Button
-                        onClick={stopAndSubmit}
-                        className="rounded-full transition-opacity hover:opacity-90"
-                        size="lg"
-                        disabled={actionsDisabled}
-                        style={
-                          themeColor
-                            ? { backgroundColor: themeColor }
-                            : undefined
-                        }
-                      >
-                        {isSubmitting ? "Submitting..." : "Submit Answer"}
-                      </Button>
-                    )}
-
-                    {/*
-                      Change 2 + 4: "Retake" — appears alongside Submit Answer,
-                      disabled for the same 3 s window.
-                    */}
-                    {(isRecording || (answerNowClicked && !isThinking)) &&
-                      currentRetake &&
-                      (currentRetake.retakes === "unlimited" ||
-                        Number(currentRetake.retakes) > 0) && (
-                        <Button
-                          variant="outline"
-                          className="rounded-full"
-                          size="lg"
-                          type="button"
-                          disabled={actionsDisabled}
-                          onClick={handleDecreaseRetake}
-                        >
-                          <FaUndoAlt className="mr-1" />
-                          Retake{" "}
-                          {currentRetake.retakes !== "unlimited" && (
-                            <span>({currentRetake.retakes} left)</span>
-                          )}
-                        </Button>
-                      )}
-                  </div>
-                </div>
-              </div>
-            </>
-          )}
+          <Button type="button" variant="destructive" className="rounded-full">
+            <FaPhoneSlash />
+            End Interview
+          </Button>
         </div>
-      </div>
-    </section>
+      </header>
+
+      {/* Main */}
+      <main className="container py-6 lg:py-8">
+        <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+          {/* ============================================ */}
+          {/* LEFT — AI Interview */}
+          {/* ============================================ */}
+
+          <section className="flex min-h-[600px] flex-col rounded-2xl border bg-white shadow-sm">
+            <div className="border-b px-6 py-4 sm:px-8">
+              <div className="flex items-center gap-2">
+                <span className="relative flex size-2">
+                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-green-400 opacity-75" />
+
+                  <span className="relative inline-flex size-2 rounded-full bg-green-500" />
+                </span>
+
+                <span className="text-sm font-semibold text-gray-900">
+                  AI Interview
+                </span>
+              </div>
+            </div>
+
+            {/* Interview content */}
+            <div className="flex grow p-5 sm:p-6">
+              <div className="grid w-full gap-8 lg:grid-cols-[240px_1fr]">
+                {/* ====================================== */}
+                {/* LEFT — AI Interviewer */}
+                {/* ====================================== */}
+
+                <div className="flex flex-col items-center justify-center rounded-2xl border bg-gray-50 p-6 text-center">
+                  {/* AI Voice Circle */}
+
+                  <div className="relative mb-5 flex size-20 items-center justify-center">
+                    {/* Pulse */}
+                    <span className="absolute size-20 animate-ping rounded-full bg-primary/10" />
+
+                    <span className="absolute size-16 rounded-full bg-primary/10" />
+
+                    {/* Icon */}
+                    <div className="relative z-10 flex size-14 items-center justify-center rounded-full bg-primary text-xl text-white shadow-sm">
+                      <FaVolumeHigh />
+                    </div>
+                  </div>
+
+                  <h3 className="text-sm font-semibold text-gray-900">
+                    AI Interviewer
+                  </h3>
+
+                  <p className="mt-1 text-xs text-gray-500">AI is speaking</p>
+
+                  {/* Voice waveform */}
+
+                  <div className="mt-5 flex h-8 items-center justify-center gap-1">
+                    <span className="h-2 w-1 animate-pulse rounded-full bg-primary" />
+                    <span className="h-5 w-1 animate-pulse rounded-full bg-primary" />
+                    <span className="h-3 w-1 animate-pulse rounded-full bg-primary" />
+                    <span className="h-7 w-1 animate-pulse rounded-full bg-primary" />
+                    <span className="h-4 w-1 animate-pulse rounded-full bg-primary" />
+                    <span className="h-6 w-1 animate-pulse rounded-full bg-primary" />
+                    <span className="h-3 w-1 animate-pulse rounded-full bg-primary" />
+                    <span className="h-5 w-1 animate-pulse rounded-full bg-primary" />
+                  </div>
+
+                  <div className="mt-4 flex items-center gap-2 text-xs font-medium text-primary">
+                    <FaVolumeHigh />
+                    Speaking...
+                  </div>
+                </div>
+
+                {/* ====================================== */}
+                {/* RIGHT — Question */}
+                {/* ====================================== */}
+
+                <div className="flex min-w-0 flex-col lg:border-l lg:pl-8">
+                  <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-400">
+                    Question
+                  </p>
+
+                  <h2 className="max-w-3xl text-2xl font-medium leading-relaxed tracking-tight text-gray-950 sm:leading-relaxed">
+                    Can you explain how server-side rendering works in Next.js
+                    and when you would choose it over client-side rendering?
+                  </h2>
+
+                  <p className="mt-4 max-w-2xl text-sm leading-6 text-gray-500">
+                    Listen to the complete question. You can start answering
+                    whenever you're ready.
+                  </p>
+
+                  {/* Answer Now */}
+
+                  <div className="mt-7">
+                    <Button size="lg" className="rounded-full px-7">
+                      <FaMicrophone />
+                      Answer Now
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* ============================================ */}
+          {/* RIGHT */}
+          {/* ============================================ */}
+
+          <aside className="space-y-5">
+            {/* Candidate Camera */}
+
+            <div className="overflow-hidden rounded-2xl border bg-white shadow-sm">
+              <div className="flex items-center justify-between px-4 py-3">
+                <span className="text-sm font-semibold text-gray-900">
+                  Your camera
+                </span>
+
+                <span className="flex items-center gap-1.5 text-xs font-medium text-green-600">
+                  <FaCircle className="size-2" />
+                  Live
+                </span>
+              </div>
+
+              <div className="relative aspect-video bg-gray-950">
+                <video
+                  autoPlay
+                  muted
+                  playsInline
+                  className="size-full object-cover"
+                  style={{
+                    transform: "scaleX(-1)",
+                  }}
+                />
+
+                {/* Recording indicator */}
+
+                <div className="absolute left-3 top-3 flex items-center gap-2 rounded-full bg-black/60 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-sm">
+                  <span className="size-2 rounded-full bg-red-500" />
+                  REC
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 px-4 py-3 text-xs text-green-600">
+                <FaMicrophone />
+                Microphone active
+              </div>
+            </div>
+
+            {/* ========================================== */}
+            {/* Timer */}
+            {/* ========================================== */}
+
+            <div className="rounded-2xl border bg-white p-5 shadow-sm">
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-sm font-semibold text-gray-900">
+                    Answer time
+                  </p>
+
+                  <p className="mt-1 text-xs text-gray-500">Time remaining</p>
+                </div>
+
+                <div className="flex size-9 items-center justify-center rounded-full bg-gray-100">
+                  <FaClock className="text-sm text-gray-500" />
+                </div>
+              </div>
+
+              <div className="my-5">
+                <span className="font-mono text-4xl font-semibold tracking-tight text-gray-950">
+                  01:42
+                </span>
+              </div>
+
+              <div className="h-2 overflow-hidden rounded-full bg-gray-100">
+                <div className="h-full w-[70%] rounded-full bg-primary transition-all" />
+              </div>
+            </div>
+
+            {/* ========================================== */}
+            {/* Interview note */}
+            {/* ========================================== */}
+
+            <div className="rounded-xl border bg-gray-50 p-4">
+              <p className="text-xs leading-5 text-gray-500">
+                Keep your camera and microphone enabled during the interview.
+                Questions may adapt based on your responses.
+              </p>
+            </div>
+          </aside>
+        </div>
+      </main>
+    </div>
   );
 };
 

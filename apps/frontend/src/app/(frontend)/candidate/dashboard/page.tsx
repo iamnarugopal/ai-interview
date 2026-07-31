@@ -6,8 +6,6 @@ import { InterviewCard } from "./InterviewCard";
 const Dashboard = () => {
   const { data: dashboardData } = useCandidateGetDashboardDataQuery();
 
-  console.log("dashboardData", dashboardData);
-
   return (
     <section className="py-6 lg:py-10 bg-linear-to-b from-slate-50 to-slate-100 min-h-[80vh]">
       <div className="container">
@@ -26,7 +24,7 @@ const Dashboard = () => {
 
         <div className="grid gap-6">
           {dashboardData?.data?.jobs?.map((job) => (
-            <InterviewCard key={job.invitation_id} job={job} />
+            <InterviewCard key={job?.invite?.uniqueId} data={job} />
           ))}
         </div>
       </div>

@@ -25,7 +25,11 @@ export default async function candidateRoutes(app) {
     { preHandler: [app.authenticateCandidate] },
     candidateController.changePassword,
   );
-  app.get("/me", { preHandler: [app.authenticateCandidate] }, candidateController.getProfile);
+  app.get(
+    "/me",
+    { preHandler: [app.authenticateCandidate] },
+    candidateController.getProfile,
+  );
   app.patch(
     "/update-profile",
     { preHandler: [app.authenticateCandidate] },
@@ -37,7 +41,19 @@ export default async function candidateRoutes(app) {
     candidateController.getDashboardData,
   );
 
-  app.get("/job-detail/:inviteUniqueId", candidateController.fetchDetail);
-  app.post("/save-attempt", candidateController.saveAttempt);
-  app.post("/decrease-retake", candidateController.decreaseRetake);
+  app.get(
+    "/job-detail/:inviteUniqueId",
+    { preHandler: [app.authenticateCandidate] },
+    candidateController.fetchDetail,
+  );
+  app.post(
+    "/save-attempt",
+    { preHandler: [app.authenticateCandidate] },
+    candidateController.saveAttempt,
+  );
+  app.post(
+    "/decrease-retake",
+    { preHandler: [app.authenticateCandidate] },
+    candidateController.decreaseRetake,
+  );
 }

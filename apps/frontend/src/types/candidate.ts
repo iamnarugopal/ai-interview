@@ -48,6 +48,11 @@ export interface DecreaseRetakeResponse {
 export type VideoStatus =
   "loading" | "loaded" | "watching" | "playing" | "pause" | "completed";
 
+export interface CandidateDashboardJobDataResponse {
+  invite: Invitation;
+  job: CandidateInvitation;
+}
+
 export interface CandidateDashboardDataResponse {
-  jobs: CandidateInvitation[];
+  jobs: CandidateDashboardJobDataResponse[];
 }
