@@ -5,7 +5,7 @@ export default function jobService(app) {
   const formatJob = async (job) => {
     const jobId = job?.id;
 
-    const [theme, company, [job_tags], [job_questions]] = await Promise.all([
+    const [theme, company, [job_tags]] = await Promise.all([
       job?.theme_id
         ? app.themeService.getTheme(job?.company_id, job?.theme_id)
         : Promise.resolve(null),
@@ -18,13 +18,8 @@ export default function jobService(app) {
         .then(([rows]) => rows[0] || null),
 
       app.mysql.query(`SELECT * FROM job_tags WHERE job_id = ?`, [jobId]),
-      app.mysql.query(`SELECT * FROM job_questions WHERE job_id = ?`, [jobId]),
     ]);
     const videoIdsSet = new Set();
-
-    job_questions.forEach((q) => {
-      if (q.video_library_id) videoIdsSet.add(q.video_library_id);
-    });
 
     if (job.intro_video_library_id) {
       videoIdsSet.add(job.intro_video_library_id);
@@ -43,17 +38,9 @@ export default function jobService(app) {
       videoMap = new Map(videos.map((v) => [v.id, formatVideo(v)]));
     }
 
-    const formattedQuestions = job_questions.map((q) => ({
-      ...q,
-      video: q.video_library_id
-        ? videoMap.get(q.video_library_id) || null
-        : null,
-    }));
-
     const data = {
       ...job,
       job_tags,
-      job_questions: formattedQuestions,
       intro_video: job.intro_video_library_id
         ? videoMap.get(job.intro_video_library_id) || null
         : null,

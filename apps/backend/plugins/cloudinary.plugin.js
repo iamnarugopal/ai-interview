@@ -147,7 +147,7 @@ export default fp(async (app) => {
     const format = await detectFormat(buffer);
 
     return streamUpload(buffer, {
-      folder: `talent-cam/${folder}`,
+      folder: `ai-interview/${folder}`,
       resource_type,
       ...buildEagerOptions(eager_thumb, resource_type, format),
       ...extraOptions,

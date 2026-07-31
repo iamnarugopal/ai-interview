@@ -1,27 +1,10 @@
 "use client";
+
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
-import Image from "next/image";
-import { Badge } from "@/components/ui/badge";
-import { useSelector } from "react-redux";
+
 import { useRouter } from "next/navigation";
-import { AppDispatch } from "@/store/store";
-import { formatSecondsToHHMMSS, formatSecondsToMMSS } from "@/utils/common";
-import { FaUndoAlt } from "react-icons/fa";
-import { toast } from "react-toastify";
-import {
-  useDecreaseRetakeMutation,
-  useGetCandidateInviteJobDetailQuery,
-  useSaveAttemptMutation,
-} from "@/services/candidate";
-import { selectedDevices } from "@/store/reducers/common";
-import { Question } from "@/types/job";
-import Hls from "hls.js";
-import InvitationShimmer from "@/components/elements/InvitationShimmer";
-import { useCandidateRecorder } from "@/hooks/useCandidateRecorder";
-import Loader from "@/components/ui/loader";
-import { useDispatch } from "react-redux";
-import { candidateApi } from "@/services/candidate";
+import { useSelector } from "react-redux";
+
 import {
   FaBriefcase,
   FaBuilding,
@@ -29,18 +12,63 @@ import {
   FaClock,
   FaMicrophone,
   FaPhoneSlash,
+  FaSpinner,
   FaVolumeHigh,
 } from "react-icons/fa6";
 
+import { toast } from "react-toastify";
+
+import { Button } from "@/components/ui/button";
+
+import { selectedDevices } from "@/store/reducers/common";
+
+import { useGetCandidateInviteJobDetailQuery } from "@/services/candidate";
+
+import {
+  useCreateInterviewSessionMutation,
+  useGetQuestionAudioMutation,
+} from "@/services/candidateInterview";
+
+import {
+  CreateInterviewSessionResponse,
+  InterviewQuestion,
+} from "@/types/candidate-interview";
+
 interface RecordProps {
-  params: Promise<{ unique_id: string }>;
+  params: Promise<{
+    unique_id: string;
+  }>;
 }
 
-const Record: React.FC<RecordProps> = ({ params }) => {
+type StartStatus = "idle" | "starting" | "started" | "error";
+
+const Record = ({ params }: RecordProps) => {
+  const { unique_id } = React.use(params);
+
   const router = useRouter();
-  const resolvedParams = React.use(params);
-  const unique_id = resolvedParams?.unique_id;
-  const dispatch = useDispatch<AppDispatch>();
+
+  // =========================================================
+  // Refs
+  // =========================================================
+
+  const cameraVideoRef = useRef<HTMLVideoElement | null>(null);
+
+  const cameraStreamRef = useRef<MediaStream | null>(null);
+
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  // Keep current blob URL so we can revoke it later
+  const audioUrlRef = useRef<string | null>(null);
+
+  // =========================================================
+  // Redux
+  // =========================================================
+
+  const { videoDeviceId, audioDeviceId } = useSelector(selectedDevices);
+
+  // =========================================================
+  // API
+  // =========================================================
 
   const {
     data: jobDetail,
@@ -49,431 +77,662 @@ const Record: React.FC<RecordProps> = ({ params }) => {
     error,
   } = useGetCandidateInviteJobDetailQuery(Number(unique_id));
 
-  const questionVideoRef = useRef<HTMLVideoElement>(null);
-  const answerVideoRef = useRef<HTMLVideoElement>(null);
-  const hlsRef = useRef<Hls | null>(null);
+  const [createInterviewSession] = useCreateInterviewSessionMutation();
 
-  const { videoDeviceId, audioDeviceId } = useSelector(selectedDevices);
+  const [getQuestionAudio] = useGetQuestionAudioMutation();
 
-  const [currentQuestionIndex, setCurrentQuestionIndex] = useState<
-    number | null
+  // =========================================================
+  // State
+  // =========================================================
+
+  const [startStatus, setStartStatus] = useState<StartStatus>("idle");
+
+  const [session, setSession] = useState<
+    CreateInterviewSessionResponse["session"] | null
   >(null);
 
-  // Change 1: track whether the very first "Start Now" click has happened
-  const [hasStarted, setHasStarted] = useState(false);
+  const [currentQuestion, setCurrentQuestion] =
+    useState<InterviewQuestion | null>(null);
 
-  // Whether the question video has finished playing
-  const [isQuestionVideoEnded, setIsQuestionVideoEnded] = useState(false);
+  const [isAISpeaking, setIsAISpeaking] = useState(false);
 
-  // Uploading state for UI feedback
-  const [isUploading, setIsUploading] = useState(false);
+  const [isAudioLoading, setIsAudioLoading] = useState(false);
 
-  // Change 2: track whether "Answer Now" was clicked so we can hide it
-  // and show Submit/Retake in a disabled state until the 3s countdown ends
-  const [answerNowClicked, setAnswerNowClicked] = useState(false);
-  const [postAnswerCountdown, setPostAnswerCountdown] = useState<number | null>(
-    null,
-  );
-  const postAnswerTimerRef = useRef<ReturnType<typeof setInterval> | null>(
-    null,
-  );
+  const [canAnswer, setCanAnswer] = useState(false);
 
-  const questions = jobDetail?.data?.jobDetail?.job_questions ?? [];
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+
+  // =========================================================
+  // Derived
+  // =========================================================
+
+  const interviewStarted = startStatus === "started";
+
+  const isStarting = startStatus === "starting";
+
   const themeColor = jobDetail?.data?.jobDetail?.theme?.theme_color;
-  const [saveAttempt] = useSaveAttemptMutation();
-  const [decreaseRetake] = useDecreaseRetakeMutation();
 
-  const {
-    stream,
-    status,
-    thinkingLeft,
-    manualCountdown,
-    recordingTime,
-    setAudioDevice,
-    setVideoDevice,
-    startInterviewFlow,
-    triggerManualAnswerNow,
-    handleSubmit: stopAndSubmit,
-    cleanup,
-    resetInterviewState,
-  } = useCandidateRecorder();
+  const jobTitle = jobDetail?.data?.jobDetail?.title || "Interview";
 
-  // ─── Derive current question ───────────────────────────────────────────────
-  const currentQuestion: Question | null = React.useMemo(() => {
-    if (currentQuestionIndex === null) return null;
-    return questions[currentQuestionIndex] ?? null;
-  }, [questions, currentQuestionIndex]);
+  const companyName =
+    jobDetail?.data?.jobDetail?.company?.first_name ||
+    jobDetail?.data?.jobDetail?.company?.organization_name ||
+    "";
 
-  const currentRetake = jobDetail?.data?.retakesLeft?.find(
-    (v) => v.question_id === currentQuestion?.id,
-  );
+  // =========================================================
+  // Cleanup streams
+  // =========================================================
 
-  // ─── Set first unattempted question on data load ───────────────────────────
-  useEffect(() => {
-    if (!questions.length) return;
-    const attempted = jobDetail?.data?.attemptedQuestions ?? [];
-    const index = questions.findIndex((q) => !attempted.includes(q.id));
-    setCurrentQuestionIndex(index === -1 ? null : index);
-  }, [jobDetail]);
+  const stopStreams = useCallback(() => {
+    cameraStreamRef.current?.getTracks().forEach((track) => {
+      track.stop();
+    });
 
-  // ─── Load question video via HLS whenever question index changes ───────────
-  useEffect(() => {
-    if (!jobDetail || currentQuestionIndex === null) return;
-    const video = questionVideoRef.current;
-    if (!video) return;
+    cameraStreamRef.current = null;
 
-    const streamLink =
-      questions[currentQuestionIndex]?.video?.cloudinary_stream_url;
-
-    // Reset per-question UI state
-    setIsQuestionVideoEnded(false);
-    setAnswerNowClicked(false);
-    setPostAnswerCountdown(null);
-
-    // Clear any lingering post-answer countdown
-    if (postAnswerTimerRef.current) {
-      clearInterval(postAnswerTimerRef.current);
-      postAnswerTimerRef.current = null;
-    }
-
-    if (!streamLink) return;
-
-    // Destroy previous HLS instance
-    if (hlsRef.current) {
-      hlsRef.current.destroy();
-      hlsRef.current = null;
-    }
-
-    video.pause();
-    video.removeAttribute("src");
-    video.load();
-
-    if (video.canPlayType("application/vnd.apple.mpegurl")) {
-      video.src = streamLink;
-    } else if (Hls.isSupported()) {
-      const hls = new Hls();
-      hls.loadSource(streamLink);
-      hls.attachMedia(video);
-      hlsRef.current = hls;
-    }
-
-    return () => {
-      if (hlsRef.current) {
-        hlsRef.current.destroy();
-        hlsRef.current = null;
-      }
-      video.pause();
-      video.removeAttribute("src");
-      video.load();
-    };
-  }, [jobDetail, currentQuestionIndex]);
-
-  // ─── Wire live camera stream to answer preview element ────────────────────
-  useEffect(() => {
-    if (answerVideoRef.current && stream) {
-      answerVideoRef.current.srcObject = stream;
-    }
-  }, [stream]);
-
-  // ─── Cleanup recorder on page unmount ─────────────────────────────────────
-  useEffect(() => {
-    return () => {
-      cleanup();
-      if (postAnswerTimerRef.current) {
-        clearInterval(postAnswerTimerRef.current);
-      }
-    };
-  }, [cleanup]);
-
-  // ─── Upload answer blob then auto-advance to next question (Change 3) ──────
-  const handleUploadVideo = useCallback(
-    async (blob: Blob) => {
-      if (!currentQuestion) return;
-
-      const VN = `answer-${unique_id}_${currentQuestion.id}.webm`;
-      const formData = new FormData();
-      formData.append(
-        "answer_video",
-        new File([blob], VN, { type: blob.type }),
-      );
-      formData.append(
-        "invite_id",
-        String(jobDetail?.data?.invitationDetail?.id ?? ""),
-      );
-      formData.append("question_id", String(currentQuestion.id));
-      formData.append(
-        "question_video_id",
-        String(currentQuestion.video?.id ?? ""),
-      );
-      formData.append("question", currentQuestion.question);
-      formData.append(
-        "question_explanation",
-        currentQuestion.question_explanation,
-      );
-
-      setIsUploading(true);
-      try {
-        const res = await saveAttempt(formData).unwrap();
-        if (res?.success) {
-          const nextIndex =
-            currentQuestionIndex !== null ? currentQuestionIndex + 1 : null;
-
-          if (nextIndex !== null && nextIndex < questions.length) {
-            // Change 3: advance index — the HLS effect will load the new video,
-            // then autoPlayAndRunFlow will fire via the effect below
-            setCurrentQuestionIndex(nextIndex);
-          } else {
-            cleanup();
-            router.push(`/interview/${unique_id}/thankyou`);
-          }
-        }
-      } catch (err) {
-        console.error("Upload failed:", err);
-        toast.error("Failed to upload answer. Please try again.");
-      } finally {
-        setIsUploading(false);
-      }
-    },
-    [
-      currentQuestion,
-      currentQuestionIndex,
-      questions.length,
-      unique_id,
-      cleanup,
-      router,
-    ],
-  );
-
-  // ─── Internal helper: play question video + start recorder flow ───────────
-  const playQuestionAndStartFlow = useCallback(async () => {
-    const video = questionVideoRef.current;
-    if (!video) return;
-
-    try {
-      video.muted = false;
-      await video.play();
-    } catch {
-      video.muted = true;
-      await video.play();
+    if (cameraVideoRef.current) {
+      cameraVideoRef.current.srcObject = null;
     }
   }, []);
 
-  // ─── Change 3: after index advances (upload done) auto-play new question ──
-  // hasStarted is true from the first click onwards, so every subsequent
-  // question plays automatically without needing another "Start Now".
+  // =========================================================
+  // Cleanup audio
+  // =========================================================
+
+  const stopAudio = useCallback(() => {
+    const audio = audioRef.current;
+
+    if (audio) {
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+    }
+
+    if (audioUrlRef.current) {
+      URL.revokeObjectURL(audioUrlRef.current);
+      audioUrlRef.current = null;
+    }
+
+    setIsAISpeaking(false);
+  }, []);
+
+  // =========================================================
+  // Page cleanup
+  // =========================================================
+
   useEffect(() => {
-    if (!hasStarted) return;
-    if (currentQuestionIndex === null) return;
-    if (!jobDetail) return;
+    return () => {
+      cameraStreamRef.current?.getTracks().forEach((track) => {
+        track.stop();
+      });
 
-    // Small delay so HLS has time to attach
-    const t = setTimeout(() => {
-      playQuestionAndStartFlow();
-    }, 500);
-
-    return () => clearTimeout(t);
-  }, [currentQuestionIndex, hasStarted, jobDetail]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // ─── Question video ended: open stream + start thinking countdown ─────────
-  const handleQuestionVideoEnd = useCallback(async () => {
-    setIsQuestionVideoEnded(true);
-
-    if (audioDeviceId) setAudioDevice(audioDeviceId);
-    if (videoDeviceId) setVideoDevice(videoDeviceId);
-
-    await startInterviewFlow({
-      thinkingTime:
-        Number(jobDetail?.data?.jobDetail?.candidate_thinking_time) || 5,
-      maxRecordingTime:
-        Number(jobDetail?.data?.jobDetail?.candidate_max_ans_time) || 60,
-      onSubmit: handleUploadVideo,
-    });
-  }, [
-    audioDeviceId,
-    videoDeviceId,
-    setAudioDevice,
-    setVideoDevice,
-    startInterviewFlow,
-    jobDetail,
-    handleUploadVideo,
-  ]);
-
-  // ─── Change 1: first "Start Now" click ────────────────────────────────────
-  const handleStartInterview = async () => {
-    setHasStarted(true);
-    await playQuestionAndStartFlow();
-  };
-
-  // ─── Change 2: "Answer Now" click ─────────────────────────────────────────
-  // Hide Answer Now, show disabled Submit+Retake, enable them after 3 s
-  const handleAnswerNow = useCallback(() => {
-    setAnswerNowClicked(true);
-    setPostAnswerCountdown(3);
-
-    triggerManualAnswerNow();
-
-    let remaining = 3;
-    postAnswerTimerRef.current = setInterval(() => {
-      remaining -= 1;
-      setPostAnswerCountdown(remaining);
-      if (remaining <= 0) {
-        clearInterval(postAnswerTimerRef.current!);
-        postAnswerTimerRef.current = null;
-        setPostAnswerCountdown(null);
+      if (audioRef.current) {
+        audioRef.current.pause();
       }
-    }, 1000);
-  }, [triggerManualAnswerNow]);
 
-  // ─── Change 4: Retake ──────────────────────────────────────────────────────
-  const handleDecreaseRetake = useCallback(async () => {
-    if (!jobDetail?.data?.invitationDetail?.id || !currentQuestion?.id) return;
-
-    const resetAndReplay = async () => {
-      resetInterviewState();
-
-      if (postAnswerTimerRef.current) {
-        clearInterval(postAnswerTimerRef.current);
-        postAnswerTimerRef.current = null;
-      }
-      setAnswerNowClicked(false);
-      setPostAnswerCountdown(null);
-      setIsQuestionVideoEnded(false);
-
-      // Replay the same question video — flow will restart on `onEnded`
-      const video = questionVideoRef.current;
-      if (video) {
-        video.pause();
-        video.currentTime = 0;
-        video.muted = false;
-
-        await video.play().catch(async () => {
-          video.muted = true;
-          await video.play();
-        });
+      if (audioUrlRef.current) {
+        URL.revokeObjectURL(audioUrlRef.current);
+        audioUrlRef.current = null;
       }
     };
+  }, []);
 
-    if (currentRetake?.retakes === "unlimited") {
-      await resetAndReplay();
+  // =========================================================
+  // Camera
+  // =========================================================
+
+  const startCamera = useCallback(async () => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      throw new Error(
+        "Camera and microphone are not supported by this browser.",
+      );
+    }
+
+    // Stop previous stream if somehow one exists
+    cameraStreamRef.current?.getTracks().forEach((track) => {
+      track.stop();
+    });
+
+    const constraints: MediaStreamConstraints = {
+      video: videoDeviceId
+        ? {
+            deviceId: {
+              exact: videoDeviceId,
+            },
+          }
+        : true,
+
+      audio: audioDeviceId
+        ? {
+            deviceId: {
+              exact: audioDeviceId,
+            },
+          }
+        : true,
+    };
+
+    const cameraStream = await navigator.mediaDevices.getUserMedia(constraints);
+
+    cameraStreamRef.current = cameraStream;
+
+    return cameraStream;
+  }, [videoDeviceId, audioDeviceId]);
+
+  // =========================================================
+  // Attach camera after interview UI mounts
+  // =========================================================
+
+  useEffect(() => {
+    if (!interviewStarted) return;
+
+    const video = cameraVideoRef.current;
+
+    const stream = cameraStreamRef.current;
+
+    if (!video || !stream) return;
+
+    video.srcObject = stream;
+
+    video.play().catch((error) => {
+      console.error("Camera preview play error:", error);
+    });
+  }, [interviewStarted]);
+
+  // =========================================================
+  // Question Audio
+  // =========================================================
+
+const playQuestionAudio = useCallback(
+  async (
+    sessionUniqueId: string,
+    questionUniqueId: string,
+  ) => {
+    try {
+      console.log("Fetching question audio:", {
+        sessionUniqueId,
+        questionUniqueId,
+      });
+
+      setIsAudioLoading(true);
+      setIsAISpeaking(false);
+      setCanAnswer(false);
+
+      const audio = audioRef.current;
+
+      if (!audio) {
+        throw new Error("Audio element is not available.");
+      }
+
+      // Stop previous audio
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+
+      // Cleanup previous blob URL
+      if (audioUrlRef.current) {
+        URL.revokeObjectURL(audioUrlRef.current);
+        audioUrlRef.current = null;
+      }
+
+      // This returns a STRING blob URL now
+      const audioUrl = await getQuestionAudio({
+        sessionUniqueId,
+        questionUniqueId,
+      }).unwrap();
+
+      console.log("Audio URL received:", audioUrl);
+
+      if (!audioUrl) {
+        throw new Error("Audio URL was not returned.");
+      }
+
+      audioUrlRef.current = audioUrl;
+
+      audio.src = audioUrl;
+      audio.load();
+
+      await audio.play();
+
+      console.log("Question audio playback started");
+    } catch (error) {
+      console.error("Question audio error:", error);
+
+      setIsAISpeaking(false);
+      setCanAnswer(true);
+
+      toast.error(
+        "Unable to play the question audio. You can read the question and continue.",
+      );
+    } finally {
+      setIsAudioLoading(false);
+    }
+  },
+  [getQuestionAudio],
+);
+
+  // =========================================================
+  // Automatically play current question
+  // =========================================================
+
+  useEffect(() => {
+    if (!interviewStarted) return;
+
+    if (!session?.uniqueId) {
+      console.log("Waiting for session uniqueId...");
       return;
     }
 
-    const body = {
-      invite_id: jobDetail.data.invitationDetail.id,
-      question_id: currentQuestion.id,
+    if (!currentQuestion?.uniqueId) {
+      console.log("Waiting for question uniqueId...");
+      return;
+    }
+
+    console.log("Preparing question audio:", {
+      session: session.uniqueId,
+      question: currentQuestion.uniqueId,
+    });
+
+    const timer = window.setTimeout(() => {
+      playQuestionAudio(session.uniqueId, currentQuestion.uniqueId);
+    }, 700);
+
+    return () => {
+      window.clearTimeout(timer);
     };
+  }, [
+    interviewStarted,
+    session?.uniqueId,
+    currentQuestion?.uniqueId,
+    playQuestionAudio,
+  ]);
+
+  // =========================================================
+  // Start Interview
+  // =========================================================
+
+  const handleStartInterview = async () => {
+    if (isStarting) return;
 
     try {
-      const res = await decreaseRetake(body).unwrap();
-      if (res?.success) {
-        dispatch(
-          candidateApi.util.updateQueryData(
-            "getCandidateInviteJobDetail",
-            Number(unique_id),
-            (draft) => {
-              const updatedRetakes = res?.data?.retakes;
-              const updatedQuestionId = res?.data?.question_id;
-              if (
-                !draft.data ||
-                updatedRetakes === undefined ||
-                updatedQuestionId === undefined
-              )
-                return;
-              draft.data.retakesLeft?.forEach((item) => {
-                if (Number(item.question_id) === Number(updatedQuestionId)) {
-                  item.retakes = updatedRetakes;
-                }
-              });
-            },
-          ),
-        );
-        await resetAndReplay();
-      } else {
-        throw new Error(res?.message);
+      setStartStatus("starting");
+
+      // =============================================
+      // 1. Start camera + microphone
+      // =============================================
+
+      await startCamera();
+
+      // =============================================
+      // 2. Create/resume interview session
+      // =============================================
+
+      const response = await createInterviewSession(unique_id).unwrap();
+
+      console.log("Create interview response:", response);
+
+      if (!response.success || !response.data) {
+        throw new Error(response.message || "Unable to start interview.");
       }
-    } catch (err: any) {
-      console.error(err);
-      toast.error(err?.message || "Something went wrong!");
+
+      // =============================================
+      // 3. Store session
+      // =============================================
+
+      setSession(response.data.session);
+
+      // =============================================
+      // 4. Store initial/current question
+      //
+      // IMPORTANT:
+      // This was commented in your previous code.
+      // Without this, audio API will never execute.
+      // =============================================
+
+      setCurrentQuestion(response.data.question);
+
+      // =============================================
+      // 5. Show interview page
+      // =============================================
+
+      setStartStatus("started");
+    } catch (err) {
+      console.error("Start interview error:", err);
+
+      stopStreams();
+
+      setStartStatus("error");
+
+      const apiError = err as {
+        data?: {
+          message?: string;
+        };
+
+        message?: string;
+
+        name?: string;
+      };
+
+      if (apiError?.name === "NotAllowedError") {
+        toast.error("Camera and microphone permission is required.");
+
+        return;
+      }
+
+      toast.error(
+        apiError?.data?.message ||
+          apiError?.message ||
+          "Unable to start interview.",
+      );
     }
-  }, [
-    jobDetail,
-    currentQuestion,
-    currentRetake,
-    decreaseRetake,
-    resetInterviewState,
-    unique_id,
-    dispatch,
-  ]);
+  };
 
-  // ─── Derived UI states ─────────────────────────────────────────────────────
-  const isThinking = status === "thinking";
-  const isManualCountdown = status === "manual-countdown";
-  const isRecording = status === "recording";
-  const isSubmitting = status === "submitting" || isUploading;
+  // =========================================================
+  // Interview Timer
+  // =========================================================
 
-  // Thinking countdown overlay (on answer video panel)
-  const showThinkingOverlay =
-    isThinking && thinkingLeft > 0 && !answerNowClicked;
-
-  // 3-second pre-recording countdown shown after "Answer Now" is clicked
-  const showPreRecordingOverlay =
-    (isManualCountdown && manualCountdown !== null) ||
-    (answerNowClicked && postAnswerCountdown !== null);
-
-  const countdownValue =
-    isManualCountdown && manualCountdown !== null
-      ? manualCountdown
-      : (postAnswerCountdown ?? thinkingLeft);
-
-  // Submit/Retake are disabled until the 3 s post-answer countdown clears
-  const actionsDisabled = isSubmitting || postAnswerCountdown !== null;
-
-  // ─── Redirect guards ───────────────────────────────────────────────────────
   useEffect(() => {
-    if (!jobDetail || !jobDetail?.data?.invitationDetail) return;
-    const { expiry_date, status } = jobDetail.data.invitationDetail;
-    if (expiry_date && new Date(expiry_date) < new Date()) {
-      router.push(`/interview/${unique_id}/expired`);
+    if (!interviewStarted || !session?.startedAt) {
       return;
     }
+
+    const updateTimer = () => {
+      const startedAt = new Date(session.startedAt).getTime();
+
+      const elapsed = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+
+      setElapsedSeconds(elapsed);
+
+      // =============================================
+      // Internal interview expiration
+      // =============================================
+
+      if (session.endsAt) {
+        const endsAt = new Date(session.endsAt).getTime();
+
+        if (Date.now() >= endsAt) {
+          // We'll handle this later.
+          //
+          // Don't expose remaining interview time
+          // to the candidate.
+          //
+          // Later:
+          // - mark interview as expired
+          // - allow current answer to finish
+          // - submit
+          // - complete interview
+        }
+      }
+    };
+
+    updateTimer();
+
+    const interval = window.setInterval(updateTimer, 1000);
+
+    return () => {
+      window.clearInterval(interval);
+    };
+  }, [interviewStarted, session?.startedAt, session?.endsAt]);
+
+  // =========================================================
+  // Invitation Guard
+  // =========================================================
+
+  useEffect(() => {
+    if (!jobDetail?.data?.invitationDetail) {
+      return;
+    }
+
+    const { expiry_date, status } = jobDetail.data.invitationDetail;
+
+    if (expiry_date && new Date(expiry_date) < new Date()) {
+      router.push(`/candidate/interview/${unique_id}/expired`);
+
+      return;
+    }
+
     if (Number(status) > 1) {
-      router.push(`/interview/${unique_id}/thankyou`);
+      router.push(`/candidate/interview/${unique_id}/thankyou`);
     }
   }, [jobDetail, router, unique_id]);
 
+  // =========================================================
+  // Job detail API error
+  // =========================================================
+
   useEffect(() => {
     if (!isError || !error) return;
+
     if ("data" in error && error.data) {
-      const err = error.data as { message?: string };
-      if (err?.message) toast.error(err.message);
+      const apiError = error.data as {
+        message?: string;
+      };
+
+      if (apiError.message) {
+        toast.error(apiError.message);
+      }
     }
-    router.push(`/interview/${unique_id}/expired`);
+
+    router.push(`/candidate/interview/${unique_id}/expired`);
   }, [isError, error, router, unique_id]);
 
-  const maxAnswerTime =
-    Number(jobDetail?.data?.jobDetail?.candidate_max_ans_time) || 60;
-  const timeLeft = Math.max(0, maxAnswerTime - recordingTime);
-  const isLowTime = timeLeft <= 10;
+  // =========================================================
+  // Format elapsed interview time
+  // =========================================================
+
+  const formatTime = (seconds: number) => {
+    const hours = Math.floor(seconds / 3600);
+
+    const minutes = Math.floor((seconds % 3600) / 60);
+
+    const secs = seconds % 60;
+
+    if (hours > 0) {
+      return [hours, minutes, secs]
+        .map((value) => String(value).padStart(2, "0"))
+        .join(":");
+    }
+
+    return [minutes, secs]
+      .map((value) => String(value).padStart(2, "0"))
+      .join(":");
+  };
+
+  // =========================================================
+  // Loading
+  // =========================================================
+
+  if (isJobDetailLoading) {
+    return (
+      <div className="grid min-h-screen place-items-center">
+        <FaSpinner className="size-8 animate-spin" />
+      </div>
+    );
+  }
+
+  // =========================================================
+  // Start Interview Screen
+  //
+  // Screen sharing/fullscreen intentionally removed for now.
+  // =========================================================
+
+  if (!interviewStarted) {
+    return (
+      <div className="min-h-screen bg-gray-50">
+        <header className="border-b bg-white">
+          <div className="container flex min-h-16 items-center">
+            <div>
+              <h1 className="text-base font-semibold text-gray-950">
+                {jobTitle}
+              </h1>
+
+              {companyName && (
+                <p className="mt-1 text-xs text-gray-500">{companyName}</p>
+              )}
+            </div>
+          </div>
+        </header>
+
+        <main className="container grid min-h-[calc(100vh-65px)] place-items-center py-10">
+          <div className="w-full max-w-lg rounded-2xl border bg-white p-8 text-center shadow-sm">
+            {/* Icon */}
+
+            <div
+              className="mx-auto flex size-16 items-center justify-center rounded-full bg-primary/10 text-2xl text-primary"
+              style={
+                themeColor
+                  ? {
+                      color: themeColor,
+                      backgroundColor: `${themeColor}15`,
+                    }
+                  : undefined
+              }
+            >
+              <FaMicrophone />
+            </div>
+
+            {/* Heading */}
+
+            <h1 className="mt-6 text-2xl font-semibold text-gray-950">
+              Ready to start your interview?
+            </h1>
+
+            <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-gray-500">
+              Your camera and microphone will remain active during the
+              interview.
+            </p>
+
+            {/* Information */}
+
+            <div className="mt-6 rounded-xl bg-gray-50 p-4 text-left">
+              <p className="text-sm font-medium text-gray-800">
+                During your interview:
+              </p>
+
+              <ul className="mt-3 space-y-2 text-sm text-gray-500">
+                <li>• Listen carefully while the AI asks each question.</li>
+
+                <li>
+                  • The Answer Now button will become available after the AI
+                  finishes speaking.
+                </li>
+
+                <li>• Keep your camera and microphone enabled.</li>
+
+                <li>• Questions may adapt based on your answers.</li>
+              </ul>
+            </div>
+
+            {/* Start */}
+
+            <Button
+              type="button"
+              size="lg"
+              disabled={isStarting}
+              onClick={handleStartInterview}
+              className="mt-7 w-full rounded-full"
+              style={
+                themeColor
+                  ? {
+                      backgroundColor: themeColor,
+                    }
+                  : undefined
+              }
+            >
+              {isStarting ? (
+                <>
+                  <FaSpinner className="animate-spin" />
+                  Starting Interview...
+                </>
+              ) : (
+                <>
+                  <FaMicrophone />
+                  Start Interview
+                </>
+              )}
+            </Button>
+
+            {startStatus === "error" && (
+              <p className="mt-4 text-sm text-red-500">
+                Unable to start the interview. Please try again.
+              </p>
+            )}
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  // =========================================================
+  // Interview
+  // =========================================================
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Header */}
+      {/* =====================================================
+          Hidden audio player
+          ===================================================== */}
+
+      <audio
+        ref={audioRef}
+        hidden
+        preload="auto"
+        onLoadStart={() => {
+          console.log("Question audio loading...");
+        }}
+        onLoadedData={() => {
+          console.log("Question audio loaded");
+        }}
+        onCanPlay={() => {
+          console.log("Question audio can play");
+        }}
+        onPlay={() => {
+          console.log("Question audio playing");
+
+          setIsAISpeaking(true);
+          setCanAnswer(false);
+        }}
+        onEnded={() => {
+          console.log("Question audio ended");
+
+          setIsAISpeaking(false);
+          setCanAnswer(true);
+        }}
+        onError={(event) => {
+          console.error("HTML audio element error:", event);
+
+          setIsAISpeaking(false);
+          setIsAudioLoading(false);
+
+          // Allow candidate to continue even if audio fails
+          setCanAnswer(true);
+
+          toast.error("Unable to play question audio.");
+        }}
+      />
+
+      {/* =====================================================
+          Header
+          ===================================================== */}
+
       <header className="border-b bg-white">
         <div className="container flex min-h-16 items-center justify-between gap-5 py-3">
           <div className="min-w-0">
             <h1 className="truncate text-base font-semibold text-gray-950">
-              Next.js Developer
+              {jobTitle}
             </h1>
 
             <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
-              <span className="flex items-center gap-1.5">
-                <FaBuilding />
-                Candenix
-              </span>
+              {companyName && (
+                <span className="flex items-center gap-1.5">
+                  <FaBuilding />
+
+                  {companyName}
+                </span>
+              )}
 
               <span className="flex items-center gap-1.5">
                 <FaBriefcase />
-                Full Time
+                AI Interview
               </span>
             </div>
           </div>
@@ -485,14 +744,19 @@ const Record: React.FC<RecordProps> = ({ params }) => {
         </div>
       </header>
 
-      {/* Main */}
+      {/* =====================================================
+          Main
+          ===================================================== */}
+
       <main className="container py-6 lg:py-8">
         <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-          {/* ============================================ */}
-          {/* LEFT — AI Interview */}
-          {/* ============================================ */}
+          {/* =================================================
+              LEFT
+              ================================================= */}
 
-          <section className="flex min-h-[600px] flex-col rounded-2xl border bg-white shadow-sm">
+          <section className="flex min-h-150 flex-col rounded-2xl border bg-white shadow-sm">
+            {/* Header */}
+
             <div className="border-b px-6 py-4 sm:px-8">
               <div className="flex items-center gap-2">
                 <span className="relative flex size-2">
@@ -507,25 +771,30 @@ const Record: React.FC<RecordProps> = ({ params }) => {
               </div>
             </div>
 
-            {/* Interview content */}
+            {/* Content */}
+
             <div className="flex grow p-5 sm:p-6">
               <div className="grid w-full gap-8 lg:grid-cols-[240px_1fr]">
-                {/* ====================================== */}
-                {/* LEFT — AI Interviewer */}
-                {/* ====================================== */}
+                {/* =============================================
+                    AI Interviewer
+                    ============================================= */}
 
                 <div className="flex flex-col items-center justify-center rounded-2xl border bg-gray-50 p-6 text-center">
-                  {/* AI Voice Circle */}
+                  {/* Voice circle */}
 
                   <div className="relative mb-5 flex size-20 items-center justify-center">
-                    {/* Pulse */}
-                    <span className="absolute size-20 animate-ping rounded-full bg-primary/10" />
+                    {isAISpeaking && (
+                      <span className="absolute size-20 animate-ping rounded-full bg-primary/10" />
+                    )}
 
                     <span className="absolute size-16 rounded-full bg-primary/10" />
 
-                    {/* Icon */}
                     <div className="relative z-10 flex size-14 items-center justify-center rounded-full bg-primary text-xl text-white shadow-sm">
-                      <FaVolumeHigh />
+                      {isAudioLoading ? (
+                        <FaSpinner className="animate-spin" />
+                      ) : (
+                        <FaVolumeHigh />
+                      )}
                     </div>
                   </div>
 
@@ -533,52 +802,95 @@ const Record: React.FC<RecordProps> = ({ params }) => {
                     AI Interviewer
                   </h3>
 
-                  <p className="mt-1 text-xs text-gray-500">AI is speaking</p>
+                  {/* AI status */}
 
-                  {/* Voice waveform */}
-
-                  <div className="mt-5 flex h-8 items-center justify-center gap-1">
-                    <span className="h-2 w-1 animate-pulse rounded-full bg-primary" />
-                    <span className="h-5 w-1 animate-pulse rounded-full bg-primary" />
-                    <span className="h-3 w-1 animate-pulse rounded-full bg-primary" />
-                    <span className="h-7 w-1 animate-pulse rounded-full bg-primary" />
-                    <span className="h-4 w-1 animate-pulse rounded-full bg-primary" />
-                    <span className="h-6 w-1 animate-pulse rounded-full bg-primary" />
-                    <span className="h-3 w-1 animate-pulse rounded-full bg-primary" />
-                    <span className="h-5 w-1 animate-pulse rounded-full bg-primary" />
-                  </div>
-
-                  <div className="mt-4 flex items-center gap-2 text-xs font-medium text-primary">
-                    <FaVolumeHigh />
-                    Speaking...
-                  </div>
-                </div>
-
-                {/* ====================================== */}
-                {/* RIGHT — Question */}
-                {/* ====================================== */}
-
-                <div className="flex min-w-0 flex-col lg:border-l lg:pl-8">
-                  <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-400">
-                    Question
+                  <p className="mt-1 text-xs text-gray-500">
+                    {isAudioLoading
+                      ? "Preparing question..."
+                      : isAISpeaking
+                        ? "AI is speaking"
+                        : canAnswer
+                          ? "Waiting for your answer"
+                          : "Preparing..."}
                   </p>
 
-                  <h2 className="max-w-3xl text-2xl font-medium leading-relaxed tracking-tight text-gray-950 sm:leading-relaxed">
-                    Can you explain how server-side rendering works in Next.js
-                    and when you would choose it over client-side rendering?
+                  {/* Waveform */}
+
+                  {isAISpeaking && (
+                    <>
+                      <div className="mt-5 flex h-8 items-center justify-center gap-1">
+                        <span className="h-2 w-1 animate-pulse rounded-full bg-primary" />
+
+                        <span className="h-5 w-1 animate-pulse rounded-full bg-primary" />
+
+                        <span className="h-3 w-1 animate-pulse rounded-full bg-primary" />
+
+                        <span className="h-7 w-1 animate-pulse rounded-full bg-primary" />
+
+                        <span className="h-4 w-1 animate-pulse rounded-full bg-primary" />
+
+                        <span className="h-6 w-1 animate-pulse rounded-full bg-primary" />
+
+                        <span className="h-3 w-1 animate-pulse rounded-full bg-primary" />
+
+                        <span className="h-5 w-1 animate-pulse rounded-full bg-primary" />
+                      </div>
+
+                      <div className="mt-4 flex items-center gap-2 text-xs font-medium text-primary">
+                        <FaVolumeHigh />
+                        Speaking...
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {/* =============================================
+                    Question
+                    ============================================= */}
+
+                <div className="flex min-w-0 flex-col justify-center lg:border-l lg:pl-8">
+                  <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-400">
+                    Question{" "}
+                    {currentQuestion?.sequence ? currentQuestion.sequence : ""}
+                  </p>
+
+                  <h2 className="max-w-3xl text-2xl font-medium leading-relaxed tracking-tight text-gray-950">
+                    {currentQuestion?.text || "Preparing your interview..."}
                   </h2>
 
                   <p className="mt-4 max-w-2xl text-sm leading-6 text-gray-500">
-                    Listen to the complete question. You can start answering
-                    whenever you're ready.
+                    {isAISpeaking
+                      ? "Listen carefully to the complete question."
+                      : canAnswer
+                        ? "You can start answering whenever you're ready."
+                        : "The AI is preparing your question."}
                   </p>
 
-                  {/* Answer Now */}
+                  {/* Answer */}
 
                   <div className="mt-7">
-                    <Button size="lg" className="rounded-full px-7">
-                      <FaMicrophone />
-                      Answer Now
+                    <Button
+                      type="button"
+                      size="lg"
+                      disabled={!canAnswer || isAISpeaking || isAudioLoading}
+                      className="rounded-full px-7"
+                    >
+                      {isAudioLoading ? (
+                        <>
+                          <FaSpinner className="animate-spin" />
+                          Preparing...
+                        </>
+                      ) : isAISpeaking ? (
+                        <>
+                          <FaVolumeHigh />
+                          Listen to Question
+                        </>
+                      ) : (
+                        <>
+                          <FaMicrophone />
+                          Answer Now
+                        </>
+                      )}
                     </Button>
                   </div>
                 </div>
@@ -586,12 +898,14 @@ const Record: React.FC<RecordProps> = ({ params }) => {
             </div>
           </section>
 
-          {/* ============================================ */}
-          {/* RIGHT */}
-          {/* ============================================ */}
+          {/* =================================================
+              RIGHT
+              ================================================= */}
 
           <aside className="space-y-5">
-            {/* Candidate Camera */}
+            {/* ===============================================
+                Camera
+                =============================================== */}
 
             <div className="overflow-hidden rounded-2xl border bg-white shadow-sm">
               <div className="flex items-center justify-between px-4 py-3">
@@ -607,6 +921,7 @@ const Record: React.FC<RecordProps> = ({ params }) => {
 
               <div className="relative aspect-video bg-gray-950">
                 <video
+                  ref={cameraVideoRef}
                   autoPlay
                   muted
                   playsInline
@@ -615,8 +930,6 @@ const Record: React.FC<RecordProps> = ({ params }) => {
                     transform: "scaleX(-1)",
                   }}
                 />
-
-                {/* Recording indicator */}
 
                 <div className="absolute left-3 top-3 flex items-center gap-2 rounded-full bg-black/60 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-sm">
                   <span className="size-2 rounded-full bg-red-500" />
@@ -630,18 +943,18 @@ const Record: React.FC<RecordProps> = ({ params }) => {
               </div>
             </div>
 
-            {/* ========================================== */}
-            {/* Timer */}
-            {/* ========================================== */}
+            {/* ===============================================
+                Interview Timer
+                =============================================== */}
 
             <div className="rounded-2xl border bg-white p-5 shadow-sm">
               <div className="flex items-start justify-between">
                 <div>
                   <p className="text-sm font-semibold text-gray-900">
-                    Answer time
+                    Interview time
                   </p>
 
-                  <p className="mt-1 text-xs text-gray-500">Time remaining</p>
+                  <p className="mt-1 text-xs text-gray-500">Time elapsed</p>
                 </div>
 
                 <div className="flex size-9 items-center justify-center rounded-full bg-gray-100">
@@ -651,18 +964,14 @@ const Record: React.FC<RecordProps> = ({ params }) => {
 
               <div className="my-5">
                 <span className="font-mono text-4xl font-semibold tracking-tight text-gray-950">
-                  01:42
+                  {formatTime(elapsedSeconds)}
                 </span>
-              </div>
-
-              <div className="h-2 overflow-hidden rounded-full bg-gray-100">
-                <div className="h-full w-[70%] rounded-full bg-primary transition-all" />
               </div>
             </div>
 
-            {/* ========================================== */}
-            {/* Interview note */}
-            {/* ========================================== */}
+            {/* ===============================================
+                Note
+                =============================================== */}
 
             <div className="rounded-xl border bg-gray-50 p-4">
               <p className="text-xs leading-5 text-gray-500">

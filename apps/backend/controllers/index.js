@@ -5,6 +5,8 @@ import jobController from "./job.controller.js";
 import videoController from "./video.controller.js";
 import invitationController from "./invitation.controller.js";
 import candidateController from "./candidate.controller.js";
+import candidateInterviewController from "./candidateInterview.controller.js";
+import testController from "./test.controller.js";
 
 export default function (app) {
   return {
@@ -15,5 +17,7 @@ export default function (app) {
     videoController: videoController(app),
     invitationController: invitationController(app),
     candidateController: candidateController(app),
+    candidateInterviewController: candidateInterviewController(app),
+    testController: testController(app),
   };
 }

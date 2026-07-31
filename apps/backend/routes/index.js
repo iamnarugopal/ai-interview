@@ -5,6 +5,8 @@ import jobRoutes from "./job.routes.js";
 import videosRoutes from "./videos.routes.js";
 import invitationRoutes from "./invitation.routes.js";
 import candidateRoutes from "./candidate.routes.js";
+import candidateInterviewRoutes from "./candidateInterview.routes.js";
+import testRoutes from "./test.routes.js";
 
 export default async function (app) {
   app.register(authRoutes, { prefix: "/auth" });
@@ -14,4 +16,6 @@ export default async function (app) {
   app.register(videosRoutes, { prefix: "/videos" });
   app.register(invitationRoutes, { prefix: "/invitation" });
   app.register(candidateRoutes, { prefix: "/candidate" });
+  app.register(candidateInterviewRoutes, { prefix: "/candidate/interview" });
+  app.register(testRoutes, { prefix: "/test" });
 }

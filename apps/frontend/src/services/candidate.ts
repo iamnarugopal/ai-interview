@@ -71,13 +71,6 @@ export const candidateApi = baseApi.injectEndpoints({
     >({
       query: (id) => `/candidate/job-detail/${id}`,
     }),
-    saveAttempt: builder.mutation<ApiResponse<SaveAttemptResponse>, FormData>({
-      query: (data) => ({
-        url: `/candidate/save-attempt`,
-        method: "POST",
-        body: data,
-      }),
-    }),
     decreaseRetake: builder.mutation<
       ApiResponse<DecreaseRetakeResponse>,
       {
@@ -103,6 +96,5 @@ export const {
   useCandidateChangePasswordMutation,
   useCandidateGetDashboardDataQuery,
   useGetCandidateInviteJobDetailQuery,
-  useSaveAttemptMutation,
   useDecreaseRetakeMutation,
 } = candidateApi;

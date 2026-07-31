@@ -1,6 +1,6 @@
 import controllers from "../controllers/index.js";
 
-export default async function themeRoutes(app) {
+export default async function jobRoutes(app) {
   const { jobController } = controllers(app);
 
   app.post("/", { preHandler: [app.authenticateCompany] }, jobController.createJob);

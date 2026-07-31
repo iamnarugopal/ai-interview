@@ -386,8 +386,6 @@ export default function candidateService(app) {
         [inviteUniqueId, candidate.email],
       );
 
-      console.log("candidate", rows, inviteUniqueId, ">>>>>>>>>>>>");
-
       if (rows.length === 0) {
         const error = new Error("Invitation not found");
         error.statusCode = 404;
@@ -409,14 +407,7 @@ export default function candidateService(app) {
         id: invitation.job_id,
       });
 
-      const [attemptRows, retakeRows] = await Promise.all([
-        app.mysql.query(
-          `SELECT question_id 
-       FROM invitation_attempts 
-       WHERE invite_id = ?`,
-          [invitation.id],
-        ),
-
+      const [retakeRows] = await Promise.all([
         app.mysql.query(
           `SELECT question_id, retakes 
        FROM invite_retakes 
@@ -424,8 +415,6 @@ export default function candidateService(app) {
           [invitation.id],
         ),
       ]);
-
-      const attemptedQuestions = attemptRows[0].map((row) => row.question_id);
 
       const retakesLeft = retakeRows[0].map((row) => ({
         question_id: row.question_id,
@@ -435,197 +424,8 @@ export default function candidateService(app) {
       return {
         invitationDetail: invitation,
         jobDetail,
-        attemptedQuestions,
         retakesLeft,
       };
-    },
-    saveAttempt: async ({
-      fileBuffer,
-      fileName,
-      invite_id,
-      question_id,
-      question_video_id,
-      question,
-      question_explanation,
-    }) => {
-      if (
-        !fileBuffer ||
-        !fileName ||
-        !invite_id ||
-        !question_id ||
-        !question_video_id ||
-        !question ||
-        !question_explanation
-      ) {
-        throw new Error("All fields are required");
-      }
-
-      validateFile(fileName, fileBuffer, "video");
-
-      const getProgress = async () => {
-        const [attemptRows, retakeRows, totalQuestionsRows] = await Promise.all(
-          [
-            app.mysql.query(
-              `SELECT question_id 
-           FROM invitation_attempts 
-           WHERE invite_id = ?`,
-              [invite_id],
-            ),
-
-            app.mysql.query(
-              `SELECT question_id, retakes 
-           FROM invite_retakes 
-           WHERE invite_id = ?`,
-              [invite_id],
-            ),
-
-            app.mysql.query(
-              `SELECT COUNT(q.id) AS total_questions
-           FROM job_questions q
-           JOIN invitations i ON i.job_id = q.job_id
-           WHERE i.id = ?`,
-              [invite_id],
-            ),
-          ],
-        );
-
-        const attemptedQuestions = attemptRows[0].map((r) => r.question_id);
-
-        const retakesLeft = retakeRows[0].map((r) => ({
-          question_id: r.question_id,
-          retakes: r.retakes,
-        }));
-
-        const totalQuestions = totalQuestionsRows[0][0].total_questions;
-
-        const isAllQuestionsCompleted =
-          new Set(attemptedQuestions).size === totalQuestions;
-
-        return {
-          attemptedQuestions,
-          retakesLeft,
-          isAllQuestionsCompleted,
-        };
-      };
-
-      const [[check]] = await app.mysql.query(
-        `
-    SELECT 
-      EXISTS(SELECT 1 FROM invitations WHERE id = ?) AS invite_exists,
-      EXISTS(SELECT 1 FROM job_questions WHERE id = ?) AS question_exists,
-      EXISTS(SELECT 1 FROM videos WHERE id = ?) AS video_exists,
-      EXISTS(
-        SELECT 1 
-        FROM job_questions q
-        JOIN invitations i ON i.job_id = q.job_id
-        WHERE q.id = ? AND i.id = ?
-      ) AS valid_relation,
-      EXISTS(
-        SELECT 1
-        FROM job_questions
-        WHERE id = ? AND video_library_id = ?
-      ) AS valid_video_relation,
-      EXISTS(
-        SELECT 1 
-        FROM invitation_attempts 
-        WHERE invite_id = ? AND question_id = ?
-      ) AS already_attempted
-  `,
-        [
-          invite_id,
-          question_id,
-          question_video_id,
-          question_id,
-          invite_id,
-          question_id,
-          question_video_id,
-          invite_id,
-          question_id,
-        ],
-      );
-
-      // 🔥 validations
-      if (!check.invite_exists) throw new Error("Invalid invite_id");
-      if (!check.question_exists) throw new Error("Invalid question_id");
-      if (!check.video_exists) throw new Error("Invalid question_video_id");
-      if (!check.valid_relation)
-        throw new Error("Question does not belong to this invite");
-      if (!check.valid_video_relation)
-        throw new Error("Question video id does not belong to this question");
-
-      // ✅ already attempted → just return progress
-      if (check.already_attempted) {
-        const progress = await getProgress();
-        return {
-          ...progress,
-          alreadyAttempted: true,
-        };
-      }
-
-      // 🔥 upload
-      let result;
-      try {
-        result = await app.cloudinary.upload(
-          fileBuffer,
-          "answer-video-library",
-          { resource_type: "video", eager_thumb: true },
-        );
-      } catch (err) {
-        throw new Error("Failed to upload video");
-      }
-
-      try {
-        const [videoRow] = await app.mysql.query(
-          `INSERT INTO answer_videos 
-      (file_original_name, cloudinary_public_id, cloudinary_video_url, 
-      cloudinary_optimized_video_url, cloudinary_stream_url, cloudinary_thumbnail_url) 
-      VALUES (?, ?, ?, ?, ?, ?)`,
-          [
-            fileName,
-            result.public_id,
-            result.url,
-            result.optimized_url,
-            result.stream_url,
-            result.thumbnail_url,
-          ],
-        );
-
-        await app.mysql.query(
-          `INSERT INTO invitation_attempts 
-      (question_id, question, question_explanation, 
-      question_video_id, answer_video_id, invite_id) 
-      VALUES (?, ?, ?, ?, ?, ?)`,
-          [
-            question_id,
-            question,
-            question_explanation,
-            question_video_id,
-            videoRow.insertId,
-            invite_id,
-          ],
-        );
-
-        // ✅ return updated progress
-        const progress = await getProgress();
-
-        // If all questions are completed, update invitation status to 2
-        if (progress.isAllQuestionsCompleted) {
-          await app.mysql.query(
-            `UPDATE invitations SET status = 2 WHERE id = ?`,
-            [invite_id],
-          );
-        }
-
-        return {
-          ...progress,
-        };
-      } catch (err) {
-        if (err.code === "ER_DUP_ENTRY") {
-          throw new Error("Duplicate attempt not allowed");
-        }
-        console.log(err);
-        throw new Error("Something went wrong!");
-      }
     },
     decreaseRetake: async ({ invite_id, question_id }) => {
       if (!invite_id || !question_id) {

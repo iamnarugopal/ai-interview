@@ -18,6 +18,10 @@ export default fp(async (app) => {
       CLOUDINARY_CLOUD_NAME: { type: "string" },
       CLOUDINARY_API_KEY: { type: "string" },
       CLOUDINARY_API_SECRET: { type: "string" },
+      GEMINI_API_KEY: { type: "string" },
+      GEMINI_MODEL: { type: "string" },
+      ELEVENLABS_API_KEY: { type: "string" },
+      ELEVENLABS_VOICE_ID: { type: "string" },
     },
   };
   await app.register(fastifyEnv, {

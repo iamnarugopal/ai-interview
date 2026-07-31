@@ -1,4 +1,4 @@
-export default function themeController(app) {
+export default function videoController(app) {
   return {
     uploadVideo: async (req, reply) => {
       const companyId = req.user.id;

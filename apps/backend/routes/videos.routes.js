@@ -1,6 +1,6 @@
 import controllers from "../controllers/index.js";
 
-export default async function themeRoutes(app) {
+export default async function videosRoutes(app) {
   const { videoController } = controllers(app);
   app.post(
     "/",

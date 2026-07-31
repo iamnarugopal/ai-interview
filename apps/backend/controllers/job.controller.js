@@ -1,4 +1,4 @@
-export default function themeController(app) {
+export default function jobController(app) {
   return {
     createJob: async (req, reply) => {
       const companyId = req.user.id;

@@ -40,16 +40,10 @@ export default async function candidateRoutes(app) {
     { preHandler: [app.authenticateCandidate] },
     candidateController.getDashboardData,
   );
-
   app.get(
     "/job-detail/:inviteUniqueId",
     { preHandler: [app.authenticateCandidate] },
     candidateController.fetchDetail,
-  );
-  app.post(
-    "/save-attempt",
-    { preHandler: [app.authenticateCandidate] },
-    candidateController.saveAttempt,
   );
   app.post(
     "/decrease-retake",
