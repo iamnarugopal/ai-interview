@@ -1,0 +1,173 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { toast } from "react-toastify";
+
+import { useGetQuestionAudioMutation } from "@/services/candidateInterview";
+
+interface PlayQuestionAudioParams {
+  sessionUniqueId: string;
+
+  questionUniqueId: string;
+}
+
+export const useQuestionAudio = () => {
+  const [getQuestionAudio] = useGetQuestionAudioMutation();
+
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  const audioUrlRef = useRef<string | null>(null);
+
+  const [isAISpeaking, setIsAISpeaking] = useState(false);
+
+  const [isAudioLoading, setIsAudioLoading] = useState(false);
+
+  const [canAnswer, setCanAnswer] = useState(false);
+
+  const stopAudio = useCallback(() => {
+    const audio = audioRef.current;
+
+    if (audio) {
+      audio.pause();
+
+      audio.removeAttribute("src");
+
+      audio.load();
+    }
+
+    if (audioUrlRef.current) {
+      URL.revokeObjectURL(audioUrlRef.current);
+
+      audioUrlRef.current = null;
+    }
+
+    setIsAISpeaking(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      stopAudio();
+    };
+  }, [stopAudio]);
+
+  const playQuestion = useCallback(
+    async ({ sessionUniqueId, questionUniqueId }: PlayQuestionAudioParams) => {
+      try {
+        setIsAudioLoading(true);
+        setIsAISpeaking(false);
+        setCanAnswer(false);
+
+        stopAudio();
+
+        const audio = audioRef.current;
+
+        if (!audio) {
+          throw new Error("Audio element not found.");
+        }
+
+        const audioUrl = await getQuestionAudio({
+          sessionUniqueId,
+          questionUniqueId,
+        }).unwrap();
+
+        if (!audioUrl) {
+          throw new Error("Question audio was not returned.");
+        }
+
+        audioUrlRef.current = audioUrl;
+
+        audio.src = audioUrl;
+
+        audio.load();
+
+        await audio.play();
+      } catch (error) {
+        console.error(error);
+
+        setIsAISpeaking(false);
+
+        setCanAnswer(true);
+
+        toast.error(
+          "Unable to play question audio. Please read the question and continue.",
+        );
+      } finally {
+        setIsAudioLoading(false);
+      }
+    },
+    [getQuestionAudio, stopAudio],
+  );
+
+  const handleLoadStart = useCallback(() => {
+    setIsAudioLoading(true);
+  }, []);
+
+  const handleCanPlay = useCallback(() => {
+    setIsAudioLoading(false);
+  }, []);
+
+  const handlePlay = useCallback(() => {
+    setIsAISpeaking(true);
+
+    setCanAnswer(false);
+  }, []);
+
+  const handleEnded = useCallback(() => {
+    setIsAISpeaking(false);
+
+    setCanAnswer(true);
+  }, []);
+
+  const handleError = useCallback(() => {
+    setIsAISpeaking(false);
+
+    setIsAudioLoading(false);
+
+    setCanAnswer(true);
+
+    toast.error("Unable to play question audio.");
+  }, []);
+
+  const playCurrentQuestion = useCallback(
+    (sessionUniqueId?: string, questionUniqueId?: string) => {
+      if (!sessionUniqueId) return;
+
+      if (!questionUniqueId) return;
+
+      window.setTimeout(() => {
+        playQuestion({
+          sessionUniqueId,
+          questionUniqueId,
+        });
+      }, 700);
+    },
+    [playQuestion],
+  );
+
+  return {
+    audioRef,
+
+    isAISpeaking,
+
+    isAudioLoading,
+
+    canAnswer,
+
+    playQuestion,
+
+    playCurrentQuestion,
+
+    stopAudio,
+
+    handleLoadStart,
+
+    handleCanPlay,
+
+    handlePlay,
+
+    handleEnded,
+
+    handleError,
+  };
+};

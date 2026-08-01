@@ -6,8 +6,36 @@ interface GetStreamOptions {
   audioDeviceId?: string;
 }
 
-export const useMediaRecorderCore = () => {
+type RecordingMode = "video" | "audio";
+
+interface StartRecordingOptions {
+  mode?: RecordingMode;
+
+  mimeType?: string;
+
+  /**
+   * Emits blob every X milliseconds.
+   * Example:
+   * 30000 = every 30 seconds
+   */
+  timeslice?: number;
+
+  /**
+   * Called whenever MediaRecorder emits data.
+   * Useful for interview chunk upload.
+   */
+  onDataAvailable?: (blob: Blob) => void;
+}
+
+interface UseMediaRecorderCoreProps {
+  externalStreamRef?: React.RefObject<MediaStream | null>;
+}
+
+export const useMediaRecorderCore = ({
+  externalStreamRef,
+}: UseMediaRecorderCoreProps = {}) => {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recordingModeRef = useRef<RecordingMode>("video");
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const isCancelledRef = useRef(false);
@@ -192,14 +220,55 @@ export const useMediaRecorderCore = () => {
   // ---------------------------------------------------------
 
   const stopCurrentStream = useCallback(() => {
+    if (externalStreamRef) {
+      return;
+    }
+
     if (!streamRef.current) return;
 
-    streamRef.current.getTracks().forEach((track) => track.stop());
+    streamRef.current.getTracks().forEach((track) => {
+      track.stop();
+    });
 
     streamRef.current = null;
 
     setStream(null);
-  }, []);
+  }, [externalStreamRef]);
+
+  const getRecordingStream = useCallback(
+    (mode: RecordingMode): MediaStream => {
+      const activeStream = externalStreamRef?.current ?? streamRef.current;
+
+      if (!activeStream) {
+        throw new Error("No active stream.");
+      }
+
+      if (mode === "audio") {
+        return new MediaStream(activeStream.getAudioTracks());
+      }
+
+      return activeStream;
+    },
+    [externalStreamRef],
+  );
+
+  const getSupportedVideoMimeType = () => {
+    return (
+      [
+        "video/webm;codecs=vp9,opus",
+        "video/webm;codecs=vp8,opus",
+        "video/webm",
+      ].find(MediaRecorder.isTypeSupported) || ""
+    );
+  };
+
+  const getSupportedAudioMimeType = () => {
+    return (
+      ["audio/webm;codecs=opus", "audio/webm"].find(
+        MediaRecorder.isTypeSupported,
+      ) || ""
+    );
+  };
 
   // ---------------------------------------------------------
   // Get stream
@@ -207,6 +276,9 @@ export const useMediaRecorderCore = () => {
 
   const getStream = useCallback(
     async (options: GetStreamOptions = {}): Promise<MediaStream> => {
+      if (externalStreamRef?.current) {
+        return externalStreamRef.current;
+      }
       setError(null);
 
       const videoDeviceId =
@@ -221,7 +293,9 @@ export const useMediaRecorderCore = () => {
          */
         stopMicAnalysis();
 
-        stopCurrentStream();
+        if (!externalStreamRef) {
+          stopCurrentStream();
+        }
 
         setIsMicVerified(false);
         setMicLevel(0);
@@ -381,82 +455,109 @@ export const useMediaRecorderCore = () => {
   // Recording
   // ---------------------------------------------------------
 
-  const startRecording = useCallback((): Promise<Blob> => {
-    return new Promise((resolve, reject) => {
-      const currentStream = streamRef.current;
+  const startRecording = useCallback(
+    (options: StartRecordingOptions = {}) => {
+      return new Promise<Blob>((resolve, reject) => {
+        try {
+          const {
+            mode = "video",
+            mimeType,
+            timeslice,
+            onDataAvailable,
+          } = options;
 
-      if (!currentStream) {
-        reject(new Error("No active stream"));
-        return;
-      }
+          recordingModeRef.current = mode;
 
-      isCancelledRef.current = false;
-      chunksRef.current = [];
-      setRecordedBlob(null);
+          const recordingStream = getRecordingStream(mode);
 
-      const mimeType =
-        [
-          "video/webm;codecs=vp9,opus",
-          "video/webm;codecs=vp8,opus",
-          "video/webm",
-        ].find((type) => MediaRecorder.isTypeSupported(type)) ?? "";
+          chunksRef.current = [];
+          isCancelledRef.current = false;
 
-      try {
-        const recorder = new MediaRecorder(
-          currentStream,
-          mimeType
-            ? {
-                mimeType,
-              }
-            : undefined,
-        );
+          setRecordedBlob(null);
 
-        recorder.ondataavailable = (event) => {
-          if (event.data.size > 0) {
-            chunksRef.current.push(event.data);
-          }
-        };
-
-        recorder.onstop = () => {
-          setIsRecording(false);
-
-          if (isCancelledRef.current) {
-            reject(new Error("Recording cancelled"));
-
-            return;
-          }
-
-          const blob = new Blob(chunksRef.current, {
-            type: recorder.mimeType || "video/webm",
+          const recorder = new MediaRecorder(recordingStream, {
+            mimeType:
+              mimeType ||
+              (mode === "audio"
+                ? getSupportedAudioMimeType()
+                : getSupportedVideoMimeType()),
           });
 
-          setRecordedBlob(blob);
+          mediaRecorderRef.current = recorder;
 
-          resolve(blob);
-        };
+          recorder.onstart = () => {
+            setIsRecording(true);
+          };
 
-        recorder.onerror = () => {
-          setIsRecording(false);
+          recorder.onerror = (event) => {
+            console.error("MediaRecorder error:", event);
 
-          reject(new Error("An error occurred while recording."));
-        };
+            setIsRecording(false);
 
-        recorder.start(1000);
+            reject(new Error("Recording failed."));
+          };
 
-        mediaRecorderRef.current = recorder;
+          recorder.ondataavailable = (event) => {
+            if (!event.data || event.data.size === 0) {
+              return;
+            }
 
-        setIsRecording(true);
-      } catch (err) {
-        reject(err);
-      }
-    });
-  }, []);
+            chunksRef.current.push(event.data);
+
+            onDataAvailable?.(event.data);
+          };
+
+          recorder.onstop = () => {
+            setIsRecording(false);
+
+            mediaRecorderRef.current = null;
+
+            if (isCancelledRef.current) {
+              reject(new Error("Recording cancelled."));
+              return;
+            }
+
+            const blob = new Blob(chunksRef.current, {
+              type:
+                recorder.mimeType ||
+                (mode === "audio" ? "audio/webm" : "video/webm"),
+            });
+
+            setRecordedBlob(blob);
+
+            resolve(blob);
+          };
+
+          if (timeslice && timeslice > 0) {
+            recorder.start(timeslice);
+          } else {
+            recorder.start();
+          }
+        } catch (error) {
+          reject(error);
+        }
+      });
+    },
+    [getRecordingStream],
+  );
 
   const stopRecording = useCallback(() => {
     const recorder = mediaRecorderRef.current;
 
-    if (recorder && recorder.state !== "inactive") {
+    if (!recorder) return;
+
+    if (recorder.state !== "inactive") {
       recorder.stop();
+    }
+  }, []);
+
+  const requestRecordingData = useCallback(() => {
+    const recorder = mediaRecorderRef.current;
+
+    if (!recorder) return;
+
+    if (recorder.state === "recording") {
+      recorder.requestData();
     }
   }, []);
 
@@ -470,16 +571,18 @@ export const useMediaRecorderCore = () => {
     }
 
     mediaRecorderRef.current = null;
+
     chunksRef.current = [];
 
     setRecordedBlob(null);
+
     setIsRecording(false);
   }, []);
 
   const resetRecording = useCallback(() => {
-    isCancelledRef.current = true;
-
     chunksRef.current = [];
+
+    isCancelledRef.current = false;
 
     setRecordedBlob(null);
   }, []);
@@ -507,14 +610,27 @@ export const useMediaRecorderCore = () => {
     cancelRecording();
 
     stopMicAnalysis();
-    stopCurrentStream();
+
+    if (!externalStreamRef) {
+      stopCurrentStream();
+    }
 
     mediaRecorderRef.current = null;
 
-    setIsMicVerified(false);
+    recordingModeRef.current = "video";
+
+    chunksRef.current = [];
+
+    setRecordedBlob(null);
+
+    setIsRecording(false);
+
     setMicLevel(0);
+
+    setIsMicVerified(false);
+
     setError(null);
-  }, [cancelRecording, stopCurrentStream, stopMicAnalysis]);
+  }, [cancelRecording, stopMicAnalysis, stopCurrentStream]);
 
   // ---------------------------------------------------------
   // Device plugged/unplugged
@@ -537,6 +653,14 @@ export const useMediaRecorderCore = () => {
     };
   }, [getDevices]);
 
+  useEffect(() => {
+    if (!externalStreamRef?.current) {
+      return;
+    }
+
+    setStream(externalStreamRef.current);
+  }, [externalStreamRef]);
+
   return {
     stream,
     devices,
@@ -558,6 +682,9 @@ export const useMediaRecorderCore = () => {
 
     startRecording,
     stopRecording,
+
+    requestRecordingData,
+
     cancelRecording,
     resetRecording,
 

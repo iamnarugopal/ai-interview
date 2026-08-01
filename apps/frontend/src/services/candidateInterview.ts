@@ -2,7 +2,6 @@ import { baseApi } from "./baseRTK";
 import { ApiResponse } from "@/types/common";
 import {
   CreateInterviewSessionResponse,
-  SubmitAnswerPayload,
   SubmitAnswerResponse,
   SttTokenResponse,
   MediaChunkResponse,
@@ -19,10 +18,6 @@ export const candidateInterviewApi = baseApi.injectEndpoints({
         method: "POST",
       }),
     }),
-
-    // ------------------------------------------------
-    // Question Audio (TTS)
-    // ------------------------------------------------
 
     getQuestionAudio: builder.mutation<
       string,
@@ -46,27 +41,17 @@ export const candidateInterviewApi = baseApi.injectEndpoints({
         },
       }),
     }),
-
-    // ------------------------------------------------
-    // ElevenLabs Realtime STT Token
-    // ------------------------------------------------
-
     getSttToken: builder.mutation<ApiResponse<SttTokenResponse>, string>({
       query: (sessionUniqueId) => ({
         url: `/candidate/interview/session/${sessionUniqueId}/stt-token`,
         method: "GET",
       }),
     }),
-
-    // ------------------------------------------------
-    // Submit Candidate Answer
-    // ------------------------------------------------
-
     submitAnswer: builder.mutation<
       ApiResponse<SubmitAnswerResponse>,
       {
         sessionUniqueId: string;
-        body: SubmitAnswerPayload;
+        body: FormData;
       }
     >({
       query: ({ sessionUniqueId, body }) => ({

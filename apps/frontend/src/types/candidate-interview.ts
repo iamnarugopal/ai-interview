@@ -32,32 +32,25 @@ export interface SttTokenResponse {
   token: string;
 }
 
-export interface SubmitAnswerPayload {
-  questionUniqueId: string;
-  transcript: string;
-  durationSeconds: number;
+export interface InterviewAnswer {
+  uniqueId: string;
+  transcript?: string;
+  durationSeconds?: number;
+  confidence?: number;
 }
 
 export interface SubmitAnswerResponse {
   completed: boolean;
 
-  session: {
-    uniqueId: string;
-    status: InterviewStatus;
-    remainingSeconds: number;
-    totalAnswered: number;
-    totalQuestions?: number;
-  };
+  session: InterviewSession;
 
-  question?: InterviewQuestion;
+  question: InterviewQuestion | null;
 
-  outro?: {
+  outro: {
     text: string;
-  };
+  } | null;
 
-  answer?: {
-    uniqueId: string;
-  };
+  answer: InterviewAnswer;
 }
 
 export interface MediaChunkResponse {

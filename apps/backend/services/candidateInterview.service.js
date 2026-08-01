@@ -609,8 +609,15 @@ export default function candidateInterviewService(app) {
           session: {
             uniqueId: session.unique_id,
             status: "completed",
+
+            durationSeconds: session.duration_seconds,
             remainingSeconds: 0,
+
+            startedAt: session.started_at,
+            endsAt: session.ends_at,
+
             totalAnswered: answeredAfterThis,
+            totalQuestions: session.total_questions,
           },
 
           answer: {
@@ -625,6 +632,8 @@ export default function candidateInterviewService(app) {
               `get back to you regarding the next steps. ` +
               `Have a great day.`,
           },
+
+          question: null,
         };
       }
 
@@ -779,7 +788,13 @@ export default function candidateInterviewService(app) {
         session: {
           uniqueId: session.unique_id,
           status: "in_progress",
+
+          durationSeconds: session.duration_seconds,
           remainingSeconds,
+
+          startedAt: session.started_at,
+          endsAt: session.ends_at,
+
           totalAnswered: answeredAfterThis,
           totalQuestions: Number(session.total_questions || 0) + 1,
         },
@@ -792,6 +807,12 @@ export default function candidateInterviewService(app) {
           difficulty: aiResult.difficulty,
           isFinal: false,
         },
+
+        answer: {
+          uniqueId: answerUniqueId,
+        },
+
+        outro: null,
       };
     },
     uploadMediaChunk: async (candidate, sessionUniqueId, file) => {

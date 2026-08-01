@@ -21,7 +21,7 @@ import { BsSoundwave } from "react-icons/bs";
 import { Button } from "@/components/ui/button";
 import { AppDispatch } from "@/store/store";
 import { setDevices } from "@/store/reducers/common";
-import { useCandidateRecorder } from "@/hooks/useCandidateRecorder";
+import { useCandidateRecorder } from "@/app/(no-layout)/candidate/interview/[unique_id]/record/hooks/useCandidateRecorder";
 import { useGetCandidateInviteJobDetailQuery } from "@/services/candidate";
 
 interface DeviceCheckProps {
