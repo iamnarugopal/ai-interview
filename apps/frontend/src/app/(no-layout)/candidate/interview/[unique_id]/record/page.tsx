@@ -53,7 +53,7 @@ const Record = ({ params }: RecordProps) => {
    * ------------------------------------------------------------
    */
 
-  const { interview, audio, recorder, actions } = useInterviewFlow({
+  const { interview, audio, recorder, actions, stt } = useInterviewFlow({
     uniqueId: unique_id,
     videoDeviceId,
     audioDeviceId,
@@ -188,6 +188,8 @@ const Record = ({ params }: RecordProps) => {
                   recordingTime={recorder.recordingTime}
                   isSubmittingAnswer={recorder.isSubmittingAnswer}
                   onAnswer={actions.handleAnswer}
+                  transcript={stt.transcript}
+                  partialTranscript={stt.partialTranscript}
                 />
               </div>
             </div>

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
 
 import { useGetQuestionAudioMutation } from "@/services/candidateInterview";
+import { getCachedAudio, saveCachedAudio } from "@/utils/audio-cache";
 
 interface PlayQuestionAudioParams {
   sessionUniqueId: string;
@@ -66,13 +67,31 @@ export const useQuestionAudio = () => {
           throw new Error("Audio element not found.");
         }
 
-        const audioUrl = await getQuestionAudio({
-          sessionUniqueId,
-          questionUniqueId,
-        }).unwrap();
+        let audioUrl: string;
 
-        if (!audioUrl) {
-          throw new Error("Question audio was not returned.");
+        const cachedBlob = await getCachedAudio(questionUniqueId);
+
+        if (cachedBlob) {
+          console.log("✅ Playing cached question");
+
+          audioUrl = URL.createObjectURL(cachedBlob);
+        } else {
+          console.log("⬇️ Fetching question audio");
+
+          const remoteUrl = await getQuestionAudio({
+            sessionUniqueId,
+            questionUniqueId,
+          }).unwrap();
+
+          if (!remoteUrl) {
+            throw new Error("Question audio was not returned.");
+          }
+
+          const blob = await fetch(remoteUrl).then((r) => r.blob());
+
+          await saveCachedAudio(questionUniqueId, blob);
+
+          audioUrl = URL.createObjectURL(blob);
         }
 
         audioUrlRef.current = audioUrl;

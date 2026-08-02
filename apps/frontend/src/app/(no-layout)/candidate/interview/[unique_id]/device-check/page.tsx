@@ -23,6 +23,7 @@ import { AppDispatch } from "@/store/store";
 import { setDevices } from "@/store/reducers/common";
 import { useCandidateRecorder } from "@/app/(no-layout)/candidate/interview/[unique_id]/record/hooks/useCandidateRecorder";
 import { useGetCandidateInviteJobDetailQuery } from "@/services/candidate";
+import { useMediaRecorderCore } from "@/hooks/useMediaRecorderCore";
 
 interface DeviceCheckProps {
   params: Promise<{
@@ -69,7 +70,7 @@ const DeviceCheck = ({ params }: DeviceCheckProps) => {
     error,
     setAudioDevice,
     setVideoDevice,
-  } = useCandidateRecorder();
+  } = useMediaRecorderCore();
 
   const { data: jobDetail } = useGetCandidateInviteJobDetailQuery(
     Number(unique_id),
@@ -142,13 +143,7 @@ const DeviceCheck = ({ params }: DeviceCheckProps) => {
 
       setValue("audio_input", deviceId);
     }
-  }, [
-    devices,
-    stream,
-    selectedVideo,
-    selectedAudio,
-    setValue,
-  ]);
+  }, [devices, stream, selectedVideo, selectedAudio, setValue]);
 
   // =========================================================
   // Internet Check
@@ -237,8 +232,7 @@ const DeviceCheck = ({ params }: DeviceCheckProps) => {
     ?.getAudioTracks()
     .some((track) => track.readyState === "live" && track.enabled);
 
-  const showDeviceCheck =
-    permissionStatus === "granted" && !!stream;
+  const showDeviceCheck = permissionStatus === "granted" && !!stream;
 
   const canStart =
     hasCamera &&
@@ -316,10 +310,7 @@ const DeviceCheck = ({ params }: DeviceCheckProps) => {
 
         <div className="mb-8 text-center">
           <Image
-            src={
-              jobDetail?.data?.jobDetail?.theme?.logo ||
-              "/images/logo.svg"
-            }
+            src={jobDetail?.data?.jobDetail?.theme?.logo || "/images/logo.svg"}
             width={180}
             height={60}
             alt="Company logo"
@@ -327,13 +318,10 @@ const DeviceCheck = ({ params }: DeviceCheckProps) => {
             className="mx-auto max-h-14 w-auto object-contain"
           />
 
-          <h1 className="mt-6 text-2xl font-semibold">
-            Device Check
-          </h1>
+          <h1 className="mt-6 text-2xl font-semibold">Device Check</h1>
 
           <p className="mt-2 text-sm text-gray-500">
-            Make sure your camera, microphone and internet
-            connection are ready.
+            Make sure your camera, microphone and internet connection are ready.
           </p>
         </div>
 
@@ -354,8 +342,7 @@ const DeviceCheck = ({ params }: DeviceCheckProps) => {
             </h3>
 
             <p className="mt-2 text-sm text-gray-500">
-              We need access to your camera and microphone
-              for the interview.
+              We need access to your camera and microphone for the interview.
             </p>
 
             <Button
@@ -396,13 +383,10 @@ const DeviceCheck = ({ params }: DeviceCheckProps) => {
           <div className="mx-auto max-w-md text-center">
             <FaCircleExclamation className="mx-auto size-10 text-destructive" />
 
-            <h3 className="mt-4 font-semibold">
-              Device permission required
-            </h3>
+            <h3 className="mt-4 font-semibold">Device permission required</h3>
 
             <p className="mt-2 text-sm text-gray-500">
-              {error ||
-                "Please allow access to your camera and microphone."}
+              {error || "Please allow access to your camera and microphone."}
             </p>
 
             <Button
@@ -449,9 +433,7 @@ const DeviceCheck = ({ params }: DeviceCheckProps) => {
 
                 <div
                   className={`mt-3 flex items-center gap-2 text-sm ${
-                    hasCamera
-                      ? "text-green-700"
-                      : "text-destructive"
+                    hasCamera ? "text-green-700" : "text-destructive"
                   }`}
                 >
                   {hasCamera ? (
@@ -486,17 +468,12 @@ const DeviceCheck = ({ params }: DeviceCheckProps) => {
                         required: true,
 
                         onChange: async (event) => {
-                          await handleVideoDeviceChange(
-                            event.target.value,
-                          );
+                          await handleVideoDeviceChange(event.target.value);
                         },
                       })}
                     >
                       {devices.videoInputs.map((device) => (
-                        <option
-                          key={device.deviceId}
-                          value={device.deviceId}
-                        >
+                        <option key={device.deviceId} value={device.deviceId}>
                           {device.label || "Camera"}
                         </option>
                       ))}
@@ -517,17 +494,12 @@ const DeviceCheck = ({ params }: DeviceCheckProps) => {
                         required: true,
 
                         onChange: async (event) => {
-                          await handleAudioDeviceChange(
-                            event.target.value,
-                          );
+                          await handleAudioDeviceChange(event.target.value);
                         },
                       })}
                     >
                       {devices.audioInputs.map((device) => (
-                        <option
-                          key={device.deviceId}
-                          value={device.deviceId}
-                        >
+                        <option key={device.deviceId} value={device.deviceId}>
                           {device.label || "Microphone"}
                         </option>
                       ))}
@@ -543,14 +515,10 @@ const DeviceCheck = ({ params }: DeviceCheckProps) => {
                           className="h-full origin-left transition-transform duration-100"
                           style={{
                             transform: `scaleX(${
-                              Math.min(
-                                Math.max(micLevel || 0, 0),
-                                100,
-                              ) / 100
+                              Math.min(Math.max(micLevel || 0, 0), 100) / 100
                             })`,
 
-                            backgroundColor:
-                              themeColor || "var(--primary)",
+                            backgroundColor: themeColor || "var(--primary)",
                           }}
                         />
                       </div>

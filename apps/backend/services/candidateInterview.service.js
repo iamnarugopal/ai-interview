@@ -367,6 +367,9 @@ export default function candidateInterviewService(app) {
     submitAnswer: async (candidate, sessionUniqueId, body) => {
       const { questionUniqueId, transcript, durationSeconds } = body || {};
 
+      console.log("res>>", candidate, sessionUniqueId, body);
+      
+
       // --------------------------------------------------
       // 1. Basic validation
       // --------------------------------------------------

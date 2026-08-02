@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useInterview } from "./useInterview";
 import { useQuestionAudio } from "./useQuestionAudio";
 import { useCandidateRecorder } from "./useCandidateRecorder";
 import { useSubmitAnswerMutation } from "@/services/candidateInterview";
+import { useElevenLabsSTT } from "./useElevenLabsSTT";
 
 interface UseInterviewFlowProps {
   uniqueId: string;
@@ -38,6 +39,10 @@ export const useInterviewFlow = ({
     streamRef: interview.cameraStreamRef,
   });
 
+  const stt = useElevenLabsSTT({
+    sessionUniqueId: interview.session?.uniqueId ?? "",
+    streamRef: interview.cameraStreamRef, // add this
+  });
   /**
    * ------------------------------------------------------------------
    * Local state
@@ -169,65 +174,52 @@ export const useInterviewFlow = ({
 
   const submitRecordedAnswer = useCallback(
     async (
-      audioBlob: Blob,
       activeSession: NonNullable<typeof session>,
       activeQuestion: NonNullable<typeof currentQuestion>,
     ) => {
       try {
-        const formData = new FormData();
+        const payload = {
+          questionUniqueId: activeQuestion.uniqueId,
+          durationSeconds: recordingTime,
+          transcript: finalTranscriptRef.current,
+        };
 
-        formData.append(
-          "audio",
-          audioBlob,
-          `question-${activeQuestion.sequence}.webm`,
-        );
-
-        formData.append("questionUniqueId", activeQuestion.uniqueId);
-
-        formData.append("duration", String(recordingTime));
-
-        formData.append("mimeType", audioBlob.type);
+        console.log("[Submit] payload:", payload);
 
         const response = await submitAnswer({
           sessionUniqueId: activeSession.uniqueId,
-          body: formData,
+          body: payload,
         }).unwrap();
 
-        if (!response.success || !response.data) {
+        if (!response.data) {
           throw new Error(response.message ?? "Unable to submit answer.");
         }
 
+        if (!response.success && !response.data) {
+          throw new Error(response.message ?? "Unable to submit answer.");
+        }
+
+        console.log("response:", response);
+
         const data = response.data;
 
-        /**
-         * Interview completed.
-         */
         if (data.completed) {
           stopInterview();
-
           return;
         }
 
-        /**
-         * Update interview session.
-         */
         interview.setSession(data.session);
 
-        /**
-         * Load next question.
-         */
         if (data.question) {
           setCurrentQuestion(data.question);
         }
 
-        /**
-         * Ready for next answer.
-         */
         resetRecording();
+        stt.reset();
       } catch (error) {
         console.error(error);
-
         resetRecording();
+        stt.reset();
       }
     },
     [
@@ -239,6 +231,7 @@ export const useInterviewFlow = ({
       stopInterview,
       submitAnswer,
       interview,
+      stt.transcript,
     ],
   );
 
@@ -247,36 +240,30 @@ export const useInterviewFlow = ({
    * Answer Button
    * ------------------------------------------------------------------
    */
+  const finalTranscriptRef = useRef("");
 
-  const handleAnswer = useCallback(() => {
-    if (isSubmittingAnswer) {
-      return;
-    }
+  const handleAnswer = useCallback(async () => {
+    if (isSubmittingAnswer) return;
+    if (!session || !currentQuestion) return;
 
-    if (!session || !currentQuestion) {
-      return;
-    }
-
-    /**
-     * Clicking while recording
-     * means submit.
-     */
     if (recordingStatus === "recording") {
-      stopAnswerRecording();
+      const finalTranscript = await stt.stop();
+      console.log("[Submit] transcript captured:", finalTranscript);
 
+      finalTranscriptRef.current = finalTranscript;
+      stopAnswerRecording();
       return;
     }
 
-    /**
-     * Capture references.
-     * This prevents stale values after re-render.
-     */
     const activeSession = session;
     const activeQuestion = currentQuestion;
 
-    startAnswerRecording((blob) =>
-      submitRecordedAnswer(blob, activeSession, activeQuestion),
-    );
+    stt.reset();
+    await stt.start();
+
+    startAnswerRecording(async () => {
+      await submitRecordedAnswer(activeSession, activeQuestion);
+    });
   }, [
     isSubmittingAnswer,
     recordingStatus,
@@ -284,7 +271,6 @@ export const useInterviewFlow = ({
     currentQuestion,
     startAnswerRecording,
     stopAnswerRecording,
-    submitAnswer,
   ]);
 
   /**
@@ -364,6 +350,11 @@ export const useInterviewFlow = ({
       startInterview,
 
       handleAnswer,
+    },
+    stt: {
+      transcript: stt.transcript,
+      partialTranscript: stt.partialTranscript,
+      isListening: stt.isListening,
     },
   };
 };

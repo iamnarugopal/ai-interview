@@ -38,7 +38,11 @@ export interface InterviewAnswer {
   durationSeconds?: number;
   confidence?: number;
 }
-
+export interface SubmitAnswerPayload {
+  questionUniqueId: string;
+  durationSeconds: number;
+  transcript: string;
+}
 export interface SubmitAnswerResponse {
   completed: boolean;
 

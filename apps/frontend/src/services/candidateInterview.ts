@@ -5,6 +5,7 @@ import {
   SubmitAnswerResponse,
   SttTokenResponse,
   MediaChunkResponse,
+  SubmitAnswerPayload,
 } from "@/types/candidate-interview";
 
 export const candidateInterviewApi = baseApi.injectEndpoints({
@@ -51,7 +52,7 @@ export const candidateInterviewApi = baseApi.injectEndpoints({
       ApiResponse<SubmitAnswerResponse>,
       {
         sessionUniqueId: string;
-        body: FormData;
+        body: SubmitAnswerPayload;
       }
     >({
       query: ({ sessionUniqueId, body }) => ({
@@ -60,11 +61,6 @@ export const candidateInterviewApi = baseApi.injectEndpoints({
         body,
       }),
     }),
-
-    // ------------------------------------------------
-    // Upload Camera / Screen Recording Chunk
-    // ------------------------------------------------
-
     uploadMediaChunk: builder.mutation<
       ApiResponse<MediaChunkResponse>,
       {
