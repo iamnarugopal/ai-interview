@@ -68,15 +68,15 @@ const JobCard: React.FC<JobCardProps> = ({
                   </Link>
                 </Tooltip>
 
-                <Tooltip title="To evaluate">
+                <Tooltip title="Ready For Review">
                   <Link
-                    href={`/company/job/${item?.job?.uniqueID}/invites?status=evaluate`}
+                    href={`/company/job/${item?.job?.uniqueID}/invites?status=ready_for_review`}
                     className="rounded-2xl p-4 bg-amber-50 text-amber-700 border border-white/60 shadow-sm hover:shadow-md transition"
                   >
                     <div className="text-2xl font-bold mb-2">
-                      {item?.to_evaluate_count}
+                      {item?.ready_for_review_count}
                     </div>
-                    <p className="text-sm font-semibold">To Evaluate</p>
+                    <p className="text-sm font-semibold">Ready For Review</p>
                   </Link>
                 </Tooltip>
 
@@ -92,15 +92,15 @@ const JobCard: React.FC<JobCardProps> = ({
                   </Link>
                 </Tooltip>
 
-                <Tooltip title="Discarded">
+                <Tooltip title="Rejected">
                   <Link
-                    href={`/company/job/${item?.job?.uniqueID}/invites?status=discarded`}
+                    href={`/company/job/${item?.job?.uniqueID}/invites?status=rejected`}
                     className="rounded-2xl p-4 bg-red-50 text-red-700 border border-white/60 shadow-sm hover:shadow-md transition"
                   >
                     <div className="text-2xl font-bold mb-2">
-                      {item?.discarded_count}
+                      {item?.rejected_count}
                     </div>
-                    <p className="text-sm font-semibold">Discarded</p>
+                    <p className="text-sm font-semibold">Rejected</p>
                   </Link>
                 </Tooltip>
               </div>

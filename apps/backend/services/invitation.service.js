@@ -8,43 +8,89 @@ export default function invitationService(app) {
       { job_id, first_name, last_name, email, phone_code, phone_number },
     ) => {
       return app.withTransaction(async (conn) => {
+        // Verify job
         const [jobs] = await conn.query(
-          `SELECT id, question_retakes 
-       FROM jobs 
-       WHERE id = ? AND company_id = ? AND is_active = 1`,
+          `
+      SELECT id
+      FROM jobs
+      WHERE id = ?
+        AND company_id = ?
+        AND is_active = 1
+        AND deleted_at IS NULL
+      LIMIT 1
+      `,
           [job_id, companyId],
         );
 
-        if (jobs.length === 0) {
-          throw Object.assign(new Error("Job not found or inactive"), {
+        if (!jobs.length) {
+          throw Object.assign(new Error("Job not found."), {
             statusCode: 404,
           });
         }
 
-        const [invitationExisting] = await conn.query(
-          `SELECT id FROM invitations WHERE job_id = ? AND email = ? AND expiry_date > NOW()`,
+        // Expire old invitations
+        await conn.query(
+          `
+      UPDATE invitations
+      SET status = 6
+      WHERE job_id = ?
+        AND status = 1
+        AND expiry_date <= NOW()
+      `,
+          [job_id],
+        );
+
+        // Check active invitation
+        const [existing] = await conn.query(
+          `
+      SELECT id
+      FROM invitations
+      WHERE job_id = ?
+        AND LOWER(email) = LOWER(?)
+        AND status IN (1,2,3,4)
+      LIMIT 1
+      `,
           [job_id, email],
         );
 
-        if (invitationExisting.length > 0) {
+        if (existing.length) {
           throw Object.assign(
-            new Error("Invitation already sent to this candidate"),
-            { statusCode: 400 },
+            new Error(
+              "An active invitation already exists for this candidate.",
+            ),
+            {
+              statusCode: 400,
+            },
           );
         }
 
-        const invitationUniqueID = await generateSafeUniqueID(
-          app.mysql,
+        const invitationUniqueId = await generateSafeUniqueID(
+          conn,
           "invitations",
           "uniqueId",
         );
-        const expiryDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
-        const [inviteRes] = await conn.query(
-          `INSERT INTO invitations
-       (uniqueId, job_id, company_id, first_name, last_name, email, phone_code, phone_number, status, expiry_date)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+
+        const expiryDate = new Date();
+        expiryDate.setDate(expiryDate.getDate() + 7);
+
+        await conn.query(
+          `
+      INSERT INTO invitations (
+        uniqueId,
+        job_id,
+        company_id,
+        first_name,
+        last_name,
+        email,
+        phone_code,
+        phone_number,
+        status,
+        expiry_date
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `,
           [
-            invitationUniqueID,
+            invitationUniqueId,
             job_id,
             companyId,
             first_name,
@@ -56,6 +102,7 @@ export default function invitationService(app) {
             expiryDate,
           ],
         );
+
         return true;
       });
     },
@@ -78,9 +125,9 @@ export default function invitationService(app) {
       const [[counts]] = await app.mysql.query(
         `SELECT 
        SUM(CASE WHEN i.status = 1 THEN 1 ELSE 0 END) AS invitedCount,
-       SUM(CASE WHEN i.status = 2 THEN 1 ELSE 0 END) AS toEvaluateCount,
-       SUM(CASE WHEN i.status = 3 THEN 1 ELSE 0 END) AS shortlistedCount,
-       SUM(CASE WHEN i.status = 4 THEN 1 ELSE 0 END) AS discardedCount
+       SUM(CASE WHEN i.status = 3 THEN 1 ELSE 0 END) AS readyForReviewCount,
+       SUM(CASE WHEN i.status = 4 THEN 1 ELSE 0 END) AS shortlistedCount,
+       SUM(CASE WHEN i.status = 5 THEN 1 ELSE 0 END) AS rejectedCount
      FROM invitations i
      JOIN jobs j ON i.job_id = j.id
      WHERE i.company_id = ? 
@@ -91,9 +138,9 @@ export default function invitationService(app) {
       const body = {
         invitations: rows,
         invitedCount: counts?.invitedCount || 0,
-        toEvaluateCount: counts?.toEvaluateCount || 0,
+        readyForReviewCount: counts?.readyForReviewCount || 0,
         shortlistedCount: counts?.shortlistedCount || 0,
-        discardedCount: counts?.discardedCount || 0,
+        rejectedCount: counts?.rejectedCount || 0,
       };
 
       return body;

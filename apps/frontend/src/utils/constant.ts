@@ -89,7 +89,7 @@ export const QuestionRetakes: SelectDataProps[] = [
 
 export const InvitationStatus = {
   invited: 1,
-  evaluate: 2,
-  shortlisted: 3,
-  discarded: 4,
+  ready_for_review: 3,
+  shortlisted: 4,
+  rejected: 5,
 } as const;

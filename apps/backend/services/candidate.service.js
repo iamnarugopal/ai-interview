@@ -330,31 +330,83 @@ export default function candidateService(app) {
     },
     getDashboardData: async (candidate) => {
       try {
+        const RESUME_GRACE_HOURS = 2;
+
         const [invitations] = await app.mysql.query(
           `
-      SELECT *
-      FROM invitations
-      WHERE LOWER(email) = LOWER(?)
-      ORDER BY created_at DESC
+      SELECT
+        i.*,
+
+        s.unique_id AS session_unique_id,
+        s.status AS session_status,
+        s.started_at AS session_started_at,
+        s.ends_at AS session_ends_at
+
+      FROM invitations i
+
+      LEFT JOIN interview_sessions s
+        ON s.invitation_id = i.id
+        AND s.id = (
+          SELECT s2.id
+          FROM interview_sessions s2
+          WHERE s2.invitation_id = i.id
+          ORDER BY s2.started_at DESC
+          LIMIT 1
+        )
+
+      WHERE
+        LOWER(i.email) = LOWER(?)
+        AND (
+          -- Not yet started: normal invited flow, must not be expired
+          (i.status = 1 AND i.expiry_date > NOW())
+
+          OR
+
+          -- Already started: keep visible for a grace window so an
+          -- accidental browser close still lets them resume, even if
+          -- the interview's own end time has technically passed.
+          (
+            i.status = 2
+            AND s.started_at IS NOT NULL
+            AND s.started_at > (NOW() - INTERVAL ? HOUR)
+          )
+        )
+
+      ORDER BY i.created_at DESC
       `,
-          [candidate.email],
+          [candidate.email, RESUME_GRACE_HOURS],
         );
 
-        const data = await Promise.all(
-          invitations.map(async (invite) => {
-            const job = await app.jobService.getJobById(invite.company_id, {
-              id: invite.job_id,
-            });
+        const jobs = [];
 
-            return {
-              invite,
-              job,
-            };
-          }),
-        );
+        for (const invite of invitations) {
+          const job = await app.jobService.getJobById(invite.company_id, {
+            id: invite.job_id,
+          });
+
+          // Skip if the job doesn't exist or is inactive
+          if (!job || job.is_active !== 1) {
+            continue;
+          }
+
+          jobs.push({
+            invite,
+            job,
+            // Lets the frontend distinguish "Start Interview" vs
+            // "Resume Interview" without a second lookup.
+            resumeSession:
+              invite.session_status === "in_progress"
+                ? {
+                    uniqueId: invite.session_unique_id,
+                    startedAt: invite.session_started_at,
+                    endsAt: invite.session_ends_at,
+                  }
+                : null,
+          });
+        }
 
         return {
-          jobs: data,
+          jobs,
         };
       } catch (error) {
         console.error("Dashboard data fetch error:", error);

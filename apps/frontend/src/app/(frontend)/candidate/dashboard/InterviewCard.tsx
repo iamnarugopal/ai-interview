@@ -11,6 +11,7 @@ import {
   FaLocationDot,
   FaLaptop,
   FaCirclePlay,
+  FaRotateRight,
 } from "react-icons/fa6";
 import Link from "next/link";
 import { CandidateDashboardJobDataResponse } from "@/types/candidate";
@@ -22,8 +23,14 @@ export function InterviewCard({
 }) {
   const job = data?.job;
 
+  const isOngoing = Boolean(data?.resumeSession);
+
   return (
-    <Card className="w-full p-0 transition-shadow hover:shadow-md">
+    <Card
+      className={`w-full p-0 transition-shadow hover:shadow-md ${
+        isOngoing ? "border-primary/40 bg-primary/[0.03]" : ""
+      }`}
+    >
       <CardContent className="p-6">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           {/* Left */}
@@ -31,7 +38,17 @@ export function InterviewCard({
             <div className="mb-4 flex items-center gap-3">
               <h2 className="text-xl font-semibold">{job?.title}</h2>
 
-              <Badge variant="secondary">Available</Badge>
+              {isOngoing ? (
+                <Badge className="gap-1.5 bg-primary/10 text-primary hover:bg-primary/10">
+                  <span className="relative flex size-2">
+                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-75" />
+                    <span className="relative inline-flex size-2 rounded-full bg-primary" />
+                  </span>
+                  Interview in Progress
+                </Badge>
+              ) : (
+                <Badge variant="secondary">Available</Badge>
+              )}
             </div>
 
             {/* Job Details */}
@@ -65,38 +82,82 @@ export function InterviewCard({
 
             {/* Dates */}
             <div className="mt-5 flex flex-wrap gap-8">
-              <div className="flex items-start gap-3">
-                <FaCalendarCheck className="mt-1 text-primary" />
+              {isOngoing ? (
+                <div className="flex items-start gap-3">
+                  <FaClock className="mt-1 text-primary" />
 
-                <div>
-                  <p className="text-xs text-muted-foreground">
-                    Invitation Date
-                  </p>
-                  <p className="font-medium">
-                    {new Date(data?.invite?.created_at).toLocaleDateString()}
-                  </p>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Started At</p>
+                    <p className="font-medium">
+                      {new Date(data.resumeSession!.startedAt).toLocaleString(
+                        "en-GB",
+                        {
+                          day: "2-digit",
+                          month: "short",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                          hour12: true,
+                        },
+                      )}
+                    </p>
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <>
+                  <div className="flex items-start gap-3">
+                    <FaCalendarCheck className="mt-1 text-primary" />
 
-              <div className="flex items-start gap-3">
-                <FaClock className="mt-1 text-destructive" />
+                    <div>
+                      <p className="text-xs text-muted-foreground">
+                        Invitation Date
+                      </p>
+                      <p className="font-medium">
+                        {new Date(data?.invite?.created_at).toLocaleDateString(
+                          "en-GB",
+                        )}
+                      </p>
+                    </div>
+                  </div>
 
-                <div>
-                  <p className="text-xs text-muted-foreground">Expires On</p>
-                  <p className="font-medium">
-                    {new Date(data?.invite?.expiry_date).toLocaleDateString()}
-                  </p>
-                </div>
-              </div>
+                  <div className="flex items-start gap-3">
+                    <FaClock className="mt-1 text-destructive" />
+
+                    <div>
+                      <p className="text-xs text-muted-foreground">
+                        Expires On
+                      </p>
+                      <p className="font-medium">
+                        {new Date(data?.invite?.expiry_date).toLocaleDateString(
+                          "en-GB",
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
           </div>
 
           {/* Right */}
           <div className="flex items-center">
-            <Button size="lg" className="gap-2" asChild>
+            <Button
+              size="lg"
+              className="gap-2"
+              variant={isOngoing ? "default" : "default"}
+              asChild
+            >
               <Link href={`/candidate/interview/${data?.invite?.uniqueId}`}>
-                <FaCirclePlay />
-                Start Interview
+                {isOngoing ? (
+                  <>
+                    <FaRotateRight />
+                    Resume Interview
+                  </>
+                ) : (
+                  <>
+                    <FaCirclePlay />
+                    Start Interview
+                  </>
+                )}
               </Link>
             </Button>
           </div>

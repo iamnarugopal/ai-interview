@@ -11,7 +11,7 @@ import {
   InterviewQuestion,
 } from "@/types/candidate-interview";
 
-type StartStatus = "idle" | "starting" | "started" | "error";
+type StartStatus = "idle" | "starting" | "started" | "completed" | "error";
 
 interface UseInterviewProps {
   uniqueId: string;
@@ -32,7 +32,8 @@ export const useInterview = ({
   const cameraStreamRef = useRef<MediaStream | null>(null);
 
   const [startStatus, setStartStatus] = useState<StartStatus>("idle");
-
+  const [outro, setOutro] = useState<string | null>(null);
+  const [pendingCompletion, setPendingCompletion] = useState(false);
   const [session, setSession] = useState<
     CreateInterviewSessionResponse["session"] | null
   >(null);
@@ -201,7 +202,24 @@ export const useInterview = ({
     setElapsedSeconds(0);
 
     setStartStatus("idle");
+
+    setOutro(null);
   }, [stopStreams]);
+
+  const completeInterview = useCallback(
+    (outroText?: string | null) => {
+      // Interview finished naturally — stop media, but KEEP session/UI
+      // so a completion screen can render instead of bouncing to Start.
+      stopStreams();
+      setPendingCompletion(true);
+      setOutro(outroText ?? null);
+    },
+    [stopStreams],
+  );
+
+  const finishInterview = useCallback(() => {
+    setStartStatus("completed");
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -209,11 +227,14 @@ export const useInterview = ({
     };
   }, [stopStreams]);
 
+  const isCompleted = startStatus === "completed";
+
   return {
     interviewStarted,
 
     isStarting,
-
+    isCompleted,
+    outro,
     startStatus,
 
     session,
@@ -231,6 +252,10 @@ export const useInterview = ({
     startInterview,
 
     stopInterview,
+
+    completeInterview,
+    finishInterview,
+    pendingCompletion,
 
     stopStreams,
 

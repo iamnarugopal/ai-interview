@@ -206,6 +206,8 @@ const JobInvitePage = () => {
     }
   };
 
+  // 1=Invited, 2=Interview Started, 3=Interview Completed, 4=Shortlisted, 5=Rejected, 6=Expired, 7=Cancelled
+
   const changeStatus = async () => {
     try {
       if (!selectedCandidate?.id) {
@@ -216,12 +218,12 @@ const JobInvitePage = () => {
         id: selectedCandidate?.id,
         data: {
           status:
-            isStatusModalOpen === "evaluate"
-              ? 2
+            isStatusModalOpen === "ready_for_review"
+              ? 3
               : isStatusModalOpen === "shortlisted"
-                ? 3
-                : isStatusModalOpen === "discarded"
-                  ? 4
+                ? 4
+                : isStatusModalOpen === "rejected"
+                  ? 5
                   : 0,
         },
       };
@@ -274,10 +276,11 @@ const JobInvitePage = () => {
                       Invited ({invitationList?.data?.invitedCount || 0})
                     </TabsTrigger>
                     <TabsTrigger
-                      value="evaluate"
+                      value="ready_for_review"
                       className="py-2 h-11 px-6 sm:px-10 border-b-2 bg-transparent border-transparent rounded-none data-[state=active]:text-primary data-[state=active]:border-primary data-[state=active]:shadow-none"
                     >
-                      To evaluate ({invitationList?.data?.toEvaluateCount || 0})
+                      Ready for Review (
+                      {invitationList?.data?.readyForReviewCount || 0})
                     </TabsTrigger>
                     <TabsTrigger
                       value="shortlisted"
@@ -287,10 +290,10 @@ const JobInvitePage = () => {
                       )
                     </TabsTrigger>
                     <TabsTrigger
-                      value="discarded"
+                      value="rejected"
                       className="py-2 h-11 px-6 sm:px-10 border-b-2 bg-transparent border-transparent rounded-none data-[state=active]:text-primary data-[state=active]:border-primary data-[state=active]:shadow-none"
                     >
-                      Discarded ({invitationList?.data?.discardedCount || 0})
+                      Rejected ({invitationList?.data?.rejectedCount || 0})
                     </TabsTrigger>
                   </TabsList>
                 </div>
@@ -477,7 +480,7 @@ const JobInvitePage = () => {
                       <NotFound title="No Invitations sent yet." />
                     )}
                   </TabsContent>
-                  <TabsContent value="evaluate">
+                  <TabsContent value="ready_for_review">
                     {!!invitationList?.data?.invitations &&
                     invitationList?.data?.invitations?.length > 0 ? (
                       <div className="flex flex-col gap-4 mt-4">
@@ -487,7 +490,7 @@ const JobInvitePage = () => {
                               item={item}
                               key={index}
                               params={params}
-                              type="evaluate"
+                              type="ready_for_review"
                               statusModalOpen={statusModalOpen}
                             />
                           ),
@@ -517,7 +520,7 @@ const JobInvitePage = () => {
                       <NotFound />
                     )}
                   </TabsContent>
-                  <TabsContent value="discarded">
+                  <TabsContent value="rejected">
                     {!!invitationList?.data?.invitations &&
                     invitationList?.data?.invitations?.length > 0 ? (
                       <div className="flex flex-col gap-4 mt-4">
@@ -527,7 +530,7 @@ const JobInvitePage = () => {
                               item={item}
                               key={index}
                               params={params}
-                              type="discarded"
+                              type="rejected"
                               statusModalOpen={statusModalOpen}
                             />
                           ),
@@ -589,23 +592,23 @@ const JobInvitePage = () => {
         >
           <DialogHeader>
             <DialogTitle>
-              {isStatusModalOpen === "evaluate"
-                ? "To Evaluate"
+              {isStatusModalOpen === "ready_for_review"
+                ? "Move To Review"
                 : isStatusModalOpen === "shortlisted"
                   ? "Shortlist"
-                  : isStatusModalOpen === "discarded"
-                    ? "Discard"
+                  : isStatusModalOpen === "rejected"
+                    ? "Reject"
                     : ""}{" "}
               Candidate
             </DialogTitle>
             <DialogDescription className="mt-2">
               Are you sure you want to{" "}
-              {isStatusModalOpen === "evaluate"
-                ? "evaluate"
+              {isStatusModalOpen === "ready_for_review"
+                ? "move this candidate to review"
                 : isStatusModalOpen === "shortlisted"
                   ? "shortlist"
-                  : isStatusModalOpen === "discarded"
-                    ? "discard"
+                  : isStatusModalOpen === "rejected"
+                    ? "reject"
                     : ""}{" "}
               this candidate?
             </DialogDescription>
@@ -623,14 +626,14 @@ const JobInvitePage = () => {
                 disabled={isUpdateInvitationStatusLoading}
                 onClick={changeStatus}
                 variant={
-                  isStatusModalOpen === "discarded" ? "destructive" : "default"
+                  isStatusModalOpen === "rejected" ? "destructive" : "default"
                 }
               >
-                {isStatusModalOpen === "evaluate" ? (
+                {isStatusModalOpen === "ready_for_review" ? (
                   <>
                     {isUpdateInvitationStatusLoading
-                      ? "Evaluating..."
-                      : "Evaluate"}
+                      ? "Reviewing..."
+                      : "Move To Review"}
                   </>
                 ) : isStatusModalOpen === "shortlisted" ? (
                   <>
@@ -638,11 +641,11 @@ const JobInvitePage = () => {
                       ? "Shortlisting..."
                       : "Shortlist"}
                   </>
-                ) : isStatusModalOpen === "discarded" ? (
+                ) : isStatusModalOpen === "rejected" ? (
                   <>
                     {isUpdateInvitationStatusLoading
-                      ? "Discarding..."
-                      : "Discard"}
+                      ? "Rejecting..."
+                      : "Reject"}
                   </>
                 ) : (
                   <>

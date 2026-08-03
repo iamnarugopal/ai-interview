@@ -8,7 +8,7 @@ export default function candidateInterviewService(app) {
   const service = {
     startInterview: async (candidate, inviteUniqueId) => {
       const connection = await app.mysql.getConnection();
-
+      const now = new Date();
       try {
         await connection.beginTransaction();
 
@@ -33,7 +33,8 @@ export default function candidateInterviewService(app) {
             ON j.id = i.job_id
 
           WHERE i.uniqueId = ?
-            AND i.email = ?
+            AND LOWER(i.email) = LOWER(?)
+            AND i.status IN (1, 2)
 
           LIMIT 1
           `,
@@ -58,8 +59,17 @@ export default function candidateInterviewService(app) {
         // 3. Check invitation expiry
         if (
           invitation.expiry_date &&
-          new Date(invitation.expiry_date) < new Date()
+          new Date(invitation.expiry_date) <= new Date()
         ) {
+          await connection.query(
+            `
+    UPDATE invitations
+    SET status = 6
+    WHERE id = ?
+    `,
+            [invitation.invitation_id],
+          );
+
           const error = new Error("Interview invitation has expired");
           error.statusCode = 400;
           throw error;
@@ -101,6 +111,33 @@ export default function candidateInterviewService(app) {
             throw error;
           }
 
+          if (
+            existingSession.status === "in_progress" &&
+            new Date(existingSession.ends_at) <= now
+          ) {
+            await connection.query(
+              `
+    UPDATE interview_sessions
+    SET status = 'expired'
+    WHERE id = ?
+    `,
+              [existingSession.id],
+            );
+
+            await connection.query(
+              `
+    UPDATE invitations
+    SET status = 6
+    WHERE id = ?
+    `,
+              [invitation.invitation_id],
+            );
+
+            const error = new Error("Interview session has expired");
+            error.statusCode = 400;
+            throw error;
+          }
+
           const [questions] = await connection.query(
             `
             SELECT
@@ -125,7 +162,6 @@ export default function candidateInterviewService(app) {
 
           const question = questions[0] || null;
 
-          const now = Date.now();
           const endsAt = new Date(existingSession.ends_at).getTime();
 
           const remainingSeconds = Math.max(
@@ -208,10 +244,16 @@ export default function candidateInterviewService(app) {
           ],
         );
 
-        const sessionId = sessionResult.insertId;
+        await connection.query(
+          `
+            UPDATE invitations
+            SET status = ?
+            WHERE id = ?
+            `,
+          [2, invitation.invitation_id],
+        );
 
-        // 8. Generate static introduction question
-        const firstName = candidate.first_name || "there";
+        const sessionId = sessionResult.insertId;
 
         const questionText = getInitialQuestion(
           candidate,
@@ -294,7 +336,8 @@ export default function candidateInterviewService(app) {
 
       ins.id AS session_id,
       ins.unique_id AS session_unique_id,
-      ins.status AS session_status
+      ins.status AS session_status,
+      ins.ends_at
 
     FROM interview_questions iq
 
@@ -318,8 +361,16 @@ export default function candidateInterviewService(app) {
         throw error;
       }
 
-      // 2. Interview must still be active
-      if (question.session_status !== "in_progress") {
+      // A completed session must still be allowed to serve audio for
+      // its outro question. An in_progress session must not be
+      // expired. Any other status (e.g. "expired") is rejected.
+      const isValidInProgress =
+        question.session_status === "in_progress" &&
+        new Date(question.ends_at) > new Date();
+
+      const isValidCompleted = question.session_status === "completed";
+
+      if (!isValidInProgress && !isValidCompleted) {
         const error = new Error("Interview is not active");
         error.statusCode = 400;
         throw error;
@@ -355,8 +406,10 @@ export default function candidateInterviewService(app) {
         error.statusCode = 404;
         throw error;
       }
-
-      if (session.status !== "in_progress") {
+      if (
+        session.status !== "in_progress" ||
+        new Date(session.ends_at) <= new Date()
+      ) {
         const error = new Error("Interview is not active");
         error.statusCode = 400;
         throw error;
@@ -368,7 +421,6 @@ export default function candidateInterviewService(app) {
       const { questionUniqueId, transcript, durationSeconds } = body || {};
 
       console.log("res>>", candidate, sessionUniqueId, body);
-      
 
       // --------------------------------------------------
       // 1. Basic validation
@@ -438,6 +490,30 @@ export default function candidateInterviewService(app) {
       if (!session) {
         const error = new Error("Interview session not found");
         error.statusCode = 404;
+        throw error;
+      }
+
+      if (new Date(session.ends_at) <= new Date()) {
+        await app.mysql.query(
+          `
+UPDATE interview_sessions
+SET status = 'expired'
+WHERE id = ?
+`,
+          [session.id],
+        );
+
+        await app.mysql.query(
+          `
+UPDATE invitations
+SET status = 6
+WHERE id = ?
+`,
+          [session.invitation_id],
+        );
+
+        const error = new Error("Interview session has expired");
+        error.statusCode = 400;
         throw error;
       }
 
@@ -576,31 +652,78 @@ export default function candidateInterviewService(app) {
 
       const answeredAfterThis = Number(session.total_answered || 0) + 1;
 
-      const minimumQuestions = Number(session.minimum_questions || 0);
-
       const timeExpired = remainingSeconds <= 0;
 
+      const isDev = process.env.NODE_ENV !== "production";
+
+      // Dev: hard cap at 3 questions so the full flow (including the
+      // "completed" branch) can be tested quickly without waiting on
+      // the timer.
+      const DEV_MAX_QUESTIONS = 3;
+
       /**
-       * We don't end before minimumQuestions even if you later
-       * introduce a shorter configured interview.
+       * Production: purely time-boxed. The interview runs for
+       * session.duration_seconds (e.g. 30 min, via session.ends_at)
+       * and finishes the moment time is up — however many questions
+       * got answered in that window is however many there were.
+       * No question-count minimum/maximum is enforced.
        *
-       * With your current 1-hour flow this normally means:
-       * timer expires -> save current answer -> finish.
+       * Dev: finishes either when DEV_MAX_QUESTIONS is hit, or if the
+       * timer expires first (keeps parity with prod behavior).
        */
-      const shouldFinish = timeExpired && answeredAfterThis >= minimumQuestions;
+      const shouldFinish = isDev
+        ? answeredAfterThis >= DEV_MAX_QUESTIONS || timeExpired
+        : timeExpired;
 
       // --------------------------------------------------
       // 9. If finished, don't generate another question
       // --------------------------------------------------
 
       if (shouldFinish) {
+        const outroText =
+          `Thank you, ${candidate.first_name || "there"}. ` +
+          `You've completed your interview. ` +
+          `We'll process your responses and the hiring team will ` +
+          `get back to you regarding the next steps. ` +
+          `Have a great day.`;
+
+        const outroUniqueId = `QUE_${Date.now()}`;
+        const outroSequence = Number(currentQuestion.sequence_no) + 1;
+
+        // Save outro as a real question row so the existing
+        // getQuestionAudio flow can TTS it exactly like any other
+        // question — no separate audio endpoint needed.
+        await app.mysql.query(
+          `
+      INSERT INTO interview_questions (
+        unique_id,
+        session_id,
+        sequence_no,
+        question_type,
+        question_text,
+        difficulty,
+        ai_action,
+        is_final
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `,
+          [
+            outroUniqueId,
+            session.id,
+            outroSequence,
+            "outro",
+            outroText,
+            null,
+            "outro",
+            1,
+          ],
+        );
+
         await app.mysql.query(
           `
       UPDATE interview_sessions
       SET
-        total_answered = ?,
-        status = 'completed',
-        completed_at = NOW()
+        total_answered = ?
       WHERE id = ?
       `,
           [answeredAfterThis, session.id],
@@ -628,15 +751,21 @@ export default function candidateInterviewService(app) {
           },
 
           outro: {
-            text:
-              `Thank you, ${candidate.first_name || "there"}. ` +
-              `You've completed your interview. ` +
-              `We'll process your responses and the hiring team will ` +
-              `get back to you regarding the next steps. ` +
-              `Have a great day.`,
+            uniqueId: outroUniqueId,
+            text: outroText,
           },
 
-          question: null,
+          // Also surfaced as `question` so the frontend's existing
+          // "play audio for currentQuestion" effect fires without
+          // needing a separate code path for the outro.
+          question: {
+            uniqueId: outroUniqueId,
+            sequence: outroSequence,
+            type: "outro",
+            text: outroText,
+            difficulty: null,
+            isFinal: true,
+          },
         };
       }
 
@@ -818,6 +947,62 @@ export default function candidateInterviewService(app) {
         outro: null,
       };
     },
+    completeInterview: async (candidate, sessionUniqueId) => {
+      const [rows] = await app.mysql.query(
+        `
+    SELECT
+      id,
+      invitation_id,
+      candidate_id,
+      status
+    FROM interview_sessions
+    WHERE unique_id = ?
+      AND candidate_id = ?
+    LIMIT 1
+    `,
+        [sessionUniqueId, candidate.id],
+      );
+
+      const session = rows[0];
+
+      if (!session) {
+        const error = new Error("Interview session not found");
+        error.statusCode = 404;
+        throw error;
+      }
+
+      if (session.status === "completed") {
+        return true;
+      }
+
+      if (session.status !== "in_progress") {
+        const error = new Error("Interview cannot be completed");
+        error.statusCode = 400;
+        throw error;
+      }
+
+      await app.mysql.query(
+        `
+    UPDATE interview_sessions
+    SET
+      status = 'completed',
+      completed_at = NOW()
+    WHERE id = ?
+    `,
+        [session.id],
+      );
+
+      await app.mysql.query(
+        `
+    UPDATE invitations
+    SET status = 3
+    WHERE id = ?
+    `,
+        [session.invitation_id],
+      );
+
+      return true;
+    },
     uploadMediaChunk: async (candidate, sessionUniqueId, file) => {
       const mediaType = file.fields?.mediaType?.value;
 
@@ -874,7 +1059,8 @@ export default function candidateInterviewService(app) {
       candidate_id,
       company_id,
       job_id,
-      status
+      status,
+      ends_at
 
     FROM interview_sessions
 
@@ -897,9 +1083,12 @@ export default function candidateInterviewService(app) {
 
       // Allow the last chunk to arrive immediately
       // after interview completion.
-      if (!["in_progress", "completed"].includes(session.status)) {
+      if (
+        !["in_progress", "completed"].includes(session.status) ||
+        (session.status === "in_progress" &&
+          new Date(session.ends_at) <= new Date())
+      ) {
         const error = new Error("Interview session does not accept media");
-
         error.statusCode = 400;
         throw error;
       }

@@ -60,9 +60,9 @@ export type CreateJobPayload = Pick<JobProps, "title">;
 export interface JobWithInvitationCountProps {
   job: JobProps;
   invited_count: number;
-  to_evaluate_count: number;
+  ready_for_review_count: number;
   shortlisted_count: number;
-  discarded_count: number;
+  rejected_count: number;
 }
 
 export interface JobResponse {
@@ -88,6 +88,7 @@ type QuestionPayload = Omit<
 export type UploadJobPayload = Pick<
   JobProps,
   | "title"
+  | "description"
   | "candidate_thinking_time"
   | "candidate_max_ans_time"
   | "theme_id"
@@ -116,6 +117,7 @@ export interface JobFormInputs {
     id?: number;
     tag: string;
   }[];
+  description: string;
   candidate_thinking_time: string;
   candidate_max_ans_time: string;
   theme_id: string;

@@ -61,6 +61,15 @@ export const candidateInterviewApi = baseApi.injectEndpoints({
         body,
       }),
     }),
+    completeInterview: builder.mutation<
+      ApiResponse<boolean>,
+      { sessionUniqueId: string }
+    >({
+      query: ({ sessionUniqueId }) => ({
+        url: `/candidate/interview/${sessionUniqueId}/complete`,
+        method: "POST",
+      }),
+    }),
     uploadMediaChunk: builder.mutation<
       ApiResponse<MediaChunkResponse>,
       {
@@ -109,5 +118,6 @@ export const {
   useGetQuestionAudioMutation,
   useGetSttTokenMutation,
   useSubmitAnswerMutation,
+  useCompleteInterviewMutation,
   useUploadMediaChunkMutation,
 } = candidateInterviewApi;

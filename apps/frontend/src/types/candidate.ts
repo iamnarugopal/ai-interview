@@ -51,6 +51,11 @@ export type VideoStatus =
 export interface CandidateDashboardJobDataResponse {
   invite: Invitation;
   job: CandidateInvitation;
+  resumeSession: {
+    uniqueId: string;
+    startedAt: string;
+    endsAt: string;
+  } | null;
 }
 
 export interface CandidateDashboardDataResponse {

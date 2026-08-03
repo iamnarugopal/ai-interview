@@ -5,8 +5,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useInterview } from "./useInterview";
 import { useQuestionAudio } from "./useQuestionAudio";
 import { useCandidateRecorder } from "./useCandidateRecorder";
-import { useSubmitAnswerMutation } from "@/services/candidateInterview";
+import {
+  useCompleteInterviewMutation,
+  useSubmitAnswerMutation,
+} from "@/services/candidateInterview";
 import { useElevenLabsSTT } from "./useElevenLabsSTT";
+import { useRouter } from "next/navigation";
 
 interface UseInterviewFlowProps {
   uniqueId: string;
@@ -21,19 +25,42 @@ export const useInterviewFlow = ({
   videoDeviceId,
   audioDeviceId,
 }: UseInterviewFlowProps) => {
+  const router = useRouter();
   /**
    * ------------------------------------------------------------------
    * Hooks
    * ------------------------------------------------------------------
    */
-
+  const [completeInterviewApi] = useCompleteInterviewMutation();
   const interview = useInterview({
     uniqueId,
     videoDeviceId,
     audioDeviceId,
   });
 
-  const audio = useQuestionAudio();
+  const audio = useQuestionAudio({
+    onAudioEnded: async () => {
+      if (
+        !interview.pendingCompletion ||
+        interview.currentQuestion?.type !== "outro" ||
+        !interview.session?.uniqueId
+      ) {
+        return;
+      }
+
+      try {
+        await completeInterviewApi({
+          sessionUniqueId: interview.session.uniqueId,
+        }).unwrap();
+      } catch (error) {
+        console.error(error);
+      }
+
+      interview.finishInterview();
+
+      router.replace("/candidate/interview/thank-you");
+    },
+  });
 
   const recorder = useCandidateRecorder({
     streamRef: interview.cameraStreamRef,
@@ -61,6 +88,8 @@ export const useInterviewFlow = ({
   const {
     interviewStarted,
     isStarting,
+    isCompleted,
+    outro,
     startStatus,
 
     session,
@@ -184,8 +213,6 @@ export const useInterviewFlow = ({
           transcript: finalTranscriptRef.current,
         };
 
-        console.log("[Submit] payload:", payload);
-
         const response = await submitAnswer({
           sessionUniqueId: activeSession.uniqueId,
           body: payload,
@@ -199,12 +226,15 @@ export const useInterviewFlow = ({
           throw new Error(response.message ?? "Unable to submit answer.");
         }
 
-        console.log("response:", response);
-
         const data = response.data;
 
         if (data.completed) {
-          stopInterview();
+          if (data.question) {
+            setCurrentQuestion(data.question);
+          }
+
+          interview.completeInterview(data.outro?.text ?? null);
+
           return;
         }
 
@@ -300,7 +330,8 @@ export const useInterviewFlow = ({
       interviewStarted,
 
       isStarting,
-
+      isCompleted,
+      outro,
       startStatus,
 
       session,

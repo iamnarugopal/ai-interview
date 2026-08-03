@@ -1,20 +1,21 @@
 export default function invitationController(app) {
   return {
     createInvitation: async (req, reply) => {
-      const companyId = req.user.id;
+      const companyId = Number(req.user.id);
+
       const { job_id, first_name, last_name, email, phone_code, phone_number } =
         req.body;
 
       const missingFields = [];
 
-      if (!job_id) missingFields.push("Job Id");
+      if (!job_id) missingFields.push("Job");
       if (!first_name?.trim()) missingFields.push("First Name");
       if (!last_name?.trim()) missingFields.push("Last Name");
       if (!email?.trim()) missingFields.push("Email");
       if (!phone_code) missingFields.push("Phone Code");
       if (!phone_number?.trim()) missingFields.push("Phone Number");
 
-      if (missingFields.length > 0) {
+      if (missingFields.length) {
         return reply.code(400).send({
           success: false,
           message: `${missingFields.join(", ")} ${
@@ -24,16 +25,17 @@ export default function invitationController(app) {
       }
 
       await app.invitationService.createInvitation(companyId, {
-        job_id,
-        first_name,
-        last_name,
-        email,
+        job_id: Number(job_id),
+        first_name: first_name.trim(),
+        last_name: last_name.trim(),
+        email: email.trim().toLowerCase(),
         phone_code,
-        phone_number,
+        phone_number: phone_number.trim(),
       });
 
       return reply.code(201).send({
-        message: "Invitation send successfully!",
+        success: true,
+        message: "Invitation sent successfully!",
       });
     },
     getInvitations: async (req, reply) => {

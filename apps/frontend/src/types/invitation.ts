@@ -57,9 +57,9 @@ export interface CandidateInvitation {
 export interface GetInvitationResponse {
   invitations: Invitation[];
   invitedCount: number;
-  toEvaluateCount: number;
+  readyForReviewCount: number;
   shortlistedCount: number;
-  discardedCount: number;
+  rejectedCount: number;
 }
 
 export interface UpdateInvitationPayload {

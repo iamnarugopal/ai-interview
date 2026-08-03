@@ -70,6 +70,8 @@ import {
 import { ThemeProps } from "@/types/theme";
 import { VideoProps } from "@/types/video";
 import { JobFormInputs, JobProps, UploadJobPayload } from "@/types/job";
+import Editor from "@/components/editor";
+import DOMPurify from "dompurify";
 
 const EditJobPage = ({ params }: { params: Promise<{ job_id: string }> }) => {
   const methods = useForm<JobFormInputs>({
@@ -120,9 +122,33 @@ const EditJobPage = ({ params }: { params: Promise<{ job_id: string }> }) => {
 
   const onJobSubmit: SubmitHandler<JobFormInputs> = async (data) => {
     try {
+      const sanitizedDescription = DOMPurify.sanitize(data.description, {
+        ALLOWED_TAGS: [
+          "p",
+          "br",
+          "strong",
+          "b",
+          "em",
+          "i",
+          "u",
+          "ul",
+          "ol",
+          "li",
+          "blockquote",
+          "pre",
+          "code",
+          "h1",
+          "h2",
+          "h3",
+          "a",
+        ],
+        ALLOWED_ATTR: ["href", "target", "rel"],
+      });
+
       const body: UploadJobPayload = {
         ...data,
-        theme_id: data.theme_id != "0" ? Number(data.theme_id) : null,
+        description: sanitizedDescription,
+        theme_id: data.theme_id !== "0" ? Number(data.theme_id) : null,
         question_retakes: data.question_retakes,
         candidate_thinking_time: data.candidate_thinking_time,
         candidate_max_ans_time: data.candidate_max_ans_time,
@@ -131,14 +157,16 @@ const EditJobPage = ({ params }: { params: Promise<{ job_id: string }> }) => {
           ...(item.id ? { id: Number(item.id) } : {}),
         })),
       };
+
       const res = await updateJob({
         id: String(jobData?.data?.id),
         data: body,
       }).unwrap();
-      if (res?.success) {
-        toast.success(res?.message);
+
+      if (res.success) {
+        toast.success(res.message);
       } else {
-        throw new Error(res?.message);
+        throw new Error(res.message);
       }
     } catch (err: any) {
       console.error(err);
@@ -197,6 +225,7 @@ const EditJobPage = ({ params }: { params: Promise<{ job_id: string }> }) => {
     }
     const resetObj = {
       title: job?.title,
+      description: job?.description,
       tags: job?.job_tags?.map((a) => {
         return { tag: a?.tag, id: Number(a?.id) };
       }),
@@ -406,7 +435,7 @@ const EditJobPage = ({ params }: { params: Promise<{ job_id: string }> }) => {
                       </div>
                     )}
                   </div>
-                   <div className="">
+                  <div className="">
                     <Label className="uppercase text-gray-400 text-xs font-semibold">
                       Location
                     </Label>
@@ -436,8 +465,23 @@ const EditJobPage = ({ params }: { params: Promise<{ job_id: string }> }) => {
                       {...register("experience_max")}
                     />
                   </div>
-                 
-                  
+                  <div className="col-span-full">
+                    <Label className="uppercase text-gray-400 text-xs font-semibold">
+                      Description
+                    </Label>
+                    <div>
+                      <Controller
+                        control={control}
+                        name="description"
+                        render={({ field }) => (
+                          <Editor
+                            onChange={field.onChange}
+                            value={field.value}
+                          />
+                        )}
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
               <div className="bg-white border rounded-md p-5 mt-5">

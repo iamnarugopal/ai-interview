@@ -19,31 +19,10 @@ export default function jobService(app) {
 
       app.mysql.query(`SELECT * FROM job_tags WHERE job_id = ?`, [jobId]),
     ]);
-    const videoIdsSet = new Set();
-
-    if (job.intro_video_library_id) {
-      videoIdsSet.add(job.intro_video_library_id);
-    }
-
-    const videoIds = [...videoIdsSet];
-
-    let videoMap = new Map();
-
-    if (videoIds.length) {
-      const [videos] = await app.mysql.query(
-        `SELECT * FROM videos WHERE id IN (?)`,
-        [videoIds],
-      );
-
-      videoMap = new Map(videos.map((v) => [v.id, formatVideo(v)]));
-    }
 
     const data = {
       ...job,
       job_tags,
-      intro_video: job.intro_video_library_id
-        ? videoMap.get(job.intro_video_library_id) || null
-        : null,
       theme,
       company,
     };
@@ -194,34 +173,18 @@ export default function jobService(app) {
 
       const jobIds = jobs.map((j) => j.id);
 
-      const [tagsRes, questionsRes, videosRes, invitationsRes] =
-        await Promise.all([
-          app.mysql.query(`SELECT * FROM job_tags WHERE job_id IN (?)`, [
-            jobIds,
-          ]),
-          app.mysql.query(`SELECT * FROM job_questions WHERE job_id IN (?)`, [
-            jobIds,
-          ]),
-          app.mysql.query(
-            `SELECT * FROM videos WHERE id IN (
-        SELECT DISTINCT video_library_id 
-        FROM job_questions 
-        WHERE job_id IN (?)
-      )`,
-            [jobIds],
-          ),
-          app.mysql.query(
-            `SELECT job_id, status, COUNT(*) as count
+      const [tagsRes, invitationsRes] = await Promise.all([
+        app.mysql.query(`SELECT * FROM job_tags WHERE job_id IN (?)`, [jobIds]),
+        app.mysql.query(
+          `SELECT job_id, status, COUNT(*) as count
        FROM invitations
        WHERE job_id IN (?)
        GROUP BY job_id, status`,
-            [jobIds],
-          ),
-        ]);
+          [jobIds],
+        ),
+      ]);
 
       const [allTags] = tagsRes;
-      const [allQuestions] = questionsRes;
-      const [allVideos] = videosRes;
       const [allInvitations] = invitationsRes;
 
       // 🧠 create maps (O(1) lookup)
@@ -231,61 +194,41 @@ export default function jobService(app) {
         tagMap[tag.job_id].push(tag);
       });
 
-      const questionMap = {};
-      allQuestions.forEach((q) => {
-        if (!questionMap[q.job_id]) questionMap[q.job_id] = [];
-        questionMap[q.job_id].push(q);
-      });
-
-      const videoMap = {};
-      allVideos.forEach((v) => {
-        videoMap[v.id] = {
-          id: v.id,
-          display_name: v.display_name,
-          cloudinary_video_url: v.cloudinary_video_url,
-          cloudinary_thumbnail_url: v.cloudinary_thumbnail_url,
-        };
-      });
-
       const statusLabelMap = {
         1: "invited_count",
-        2: "to_evaluate_count",
-        3: "shortlisted_count",
-        4: "discarded_count",
+        3: "ready_for_review_count",
+        4: "shortlisted_count",
+        5: "rejected_count",
       };
+
+      const defaultCounts = {
+        invited_count: 0,
+        ready_for_review_count: 0,
+        shortlisted_count: 0,
+        rejected_count: 0,
+      };
+
+      console.log("allInvitations>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>", allInvitations);
+      
 
       const invitationMap = {};
       allInvitations.forEach(({ job_id, status, count }) => {
         if (!invitationMap[job_id]) {
-          invitationMap[job_id] = {
-            invited_count: 0,
-            to_evaluate_count: 0,
-            shortlisted_count: 0,
-            discarded_count: 0,
-          };
+          invitationMap[job_id] = { ...defaultCounts };
         }
-        const key = statusLabelMap[status];
-        if (key) invitationMap[job_id][key] = Number(count);
-      });
 
-      const defaultCounts = {
-        invited_count: 0,
-        to_evaluate_count: 0,
-        shortlisted_count: 0,
-        discarded_count: 0,
-      };
+        const key = statusLabelMap[status];
+
+        if (key) {
+          invitationMap[job_id][key] = Number(count);
+        }
+      });
 
       // 🔥 final mapping (NO DB calls here)
       const formattedJobs = jobs.map((job) => ({
         job: {
           ...job,
           job_tags: tagMap[job.id] || [],
-          job_questions: (questionMap[job.id] || []).map((q) => ({
-            ...q,
-            video: q.video_library_id
-              ? videoMap[q.video_library_id] || null
-              : null,
-          })),
         },
         ...(invitationMap[job.id] || defaultCounts),
       }));
@@ -301,6 +244,7 @@ export default function jobService(app) {
         try {
           const jobTableAllowedFields = [
             "title",
+            "description",
             "intro_video_library_id",
             "candidate_thinking_time",
             "candidate_max_ans_time",

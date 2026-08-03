@@ -13,7 +13,13 @@ interface PlayQuestionAudioParams {
   questionUniqueId: string;
 }
 
-export const useQuestionAudio = () => {
+interface UseQuestionAudioProps {
+  onAudioEnded?: () => void;
+}
+
+export const useQuestionAudio = ({
+  onAudioEnded,
+}: UseQuestionAudioProps = {}) => {
   const [getQuestionAudio] = useGetQuestionAudioMutation();
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -136,7 +142,9 @@ export const useQuestionAudio = () => {
     setIsAISpeaking(false);
 
     setCanAnswer(true);
-  }, []);
+
+    onAudioEnded?.();
+  }, [onAudioEnded]);
 
   const handleError = useCallback(() => {
     setIsAISpeaking(false);
