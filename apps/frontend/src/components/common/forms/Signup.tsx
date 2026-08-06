@@ -83,7 +83,7 @@ const Signup = () => {
         />
       </div>
       <div className="mb-4 text-center font-bold">
-        <h6>Signup</h6>
+        <h6>Company Signup</h6>
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)}>

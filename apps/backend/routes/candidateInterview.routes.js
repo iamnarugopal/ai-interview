@@ -9,15 +9,6 @@ export default async function candidateInterviewRoutes(app) {
     },
     candidateInterviewController.startInterview,
   );
-
-  // app.get(
-  //   "/session/:sessionUniqueId",
-  //   {
-  //     preHandler: [app.authenticateCandidate],
-  //   },
-  //   candidateInterviewController.getSession,
-  // );
-
   app.get(
     "/session/:sessionUniqueId/question/:questionUniqueId/audio",
     {
@@ -41,7 +32,13 @@ export default async function candidateInterviewRoutes(app) {
     },
     candidateInterviewController.submitAnswer,
   );
-
+  app.post(
+    "/:sessionUniqueId/complete",
+    {
+      preHandler: [app.authenticateCandidate],
+    },
+    candidateInterviewController.completeInterview,
+  );
   app.post(
     "/session/:sessionUniqueId/media/chunk",
     {
@@ -49,12 +46,4 @@ export default async function candidateInterviewRoutes(app) {
     },
     candidateInterviewController.uploadMediaChunk,
   );
-
-  // app.post(
-  //   "/session/:sessionUniqueId/end",
-  //   {
-  //     preHandler: [app.authenticateCandidate],
-  //   },
-  //   candidateInterviewController.endInterview,
-  // );
 }

@@ -59,29 +59,80 @@ export default function candidateInterviewController(app) {
         data,
       });
     },
+    completeInterview: async (req, reply) => {
+      try {
+        const candidate = req.user;
+
+        const { sessionUniqueId } = req.params;
+
+        await app.candidateInterviewService.completeInterview(
+          candidate,
+          sessionUniqueId,
+        );
+
+        return reply.send({
+          success: true,
+          message: "Interview completed successfully.",
+        });
+      } catch (error) {
+        throw error;
+      }
+    },
     uploadMediaChunk: async (req, reply) => {
       const candidate = req.user;
       const { sessionUniqueId } = req.params;
 
-      const file = await req.file();
+      try {
+        const fields = {};
+        let uploadFile = null;
 
-      if (!file) {
-        const error = new Error("Media chunk is required");
+        for await (const part of req.parts()) {
+          if (part.type === "file") {
+            if (part.fieldname !== "file") {
+              continue;
+            }
 
-        error.statusCode = 400;
+            uploadFile = {
+              buffer: await part.toBuffer(),
+              mimetype: part.mimetype,
+              filename: part.filename,
+            };
+          } else {
+            fields[part.fieldname] = part.value;
+          }
+        }
+
+        if (!uploadFile?.buffer?.length) {
+          const error = new Error("Media chunk is required");
+
+          error.statusCode = 400;
+          throw error;
+        }
+
+        const data = await app.candidateInterviewService.uploadMediaChunk(
+          candidate,
+          sessionUniqueId,
+          {
+            fields,
+            file: uploadFile,
+          },
+        );
+
+        return reply.code(201).send({
+          message: "Media chunk uploaded successfully",
+          data,
+        });
+      } catch (error) {
+        app.log.error(
+          {
+            err: error,
+            sessionUniqueId,
+          },
+          "Media chunk upload request failed",
+        );
+
         throw error;
       }
-
-      const data = await app.candidateInterviewService.uploadMediaChunk(
-        candidate,
-        sessionUniqueId,
-        file,
-      );
-
-      return reply.code(201).send({
-        message: "Media chunk uploaded successfully",
-        data,
-      });
     },
   };
 }

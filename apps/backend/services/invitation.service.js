@@ -107,6 +107,8 @@ export default function invitationService(app) {
       });
     },
     getInvitations: async (companyId, jobId, status) => {
+      const statuses = status.split(",").map(Number).filter(Boolean);
+      const placeholders = statuses.map(() => "?").join(",");
       const [rows] = await app.mysql.query(
         `SELECT 
       i.*,
@@ -117,21 +119,21 @@ export default function invitationService(app) {
    LEFT JOIN countries c ON i.phone_code = c.id
    WHERE i.company_id = ? 
      AND j.uniqueId = ? 
-     AND i.status = ?
+     AND i.status IN (${placeholders})
    ORDER BY i.updated_at DESC`,
-        [companyId, jobId, status],
+        [companyId, jobId, ...statuses],
       );
 
       const [[counts]] = await app.mysql.query(
-        `SELECT 
-       SUM(CASE WHEN i.status = 1 THEN 1 ELSE 0 END) AS invitedCount,
-       SUM(CASE WHEN i.status = 3 THEN 1 ELSE 0 END) AS readyForReviewCount,
-       SUM(CASE WHEN i.status = 4 THEN 1 ELSE 0 END) AS shortlistedCount,
-       SUM(CASE WHEN i.status = 5 THEN 1 ELSE 0 END) AS rejectedCount
-     FROM invitations i
-     JOIN jobs j ON i.job_id = j.id
-     WHERE i.company_id = ? 
-       AND j.uniqueId = ?`,
+        `SELECT
+    SUM(CASE WHEN i.status IN (1,2) THEN 1 ELSE 0 END) AS invitedCount,
+    SUM(CASE WHEN i.status = 3 THEN 1 ELSE 0 END) AS readyForReviewCount,
+    SUM(CASE WHEN i.status = 4 THEN 1 ELSE 0 END) AS shortlistedCount,
+    SUM(CASE WHEN i.status IN (5,6,7) THEN 1 ELSE 0 END) AS closedCount
+FROM invitations i
+JOIN jobs j ON i.job_id = j.id
+WHERE i.company_id = ?
+  AND j.uniqueId = ?`,
         [companyId, jobId],
       );
 
@@ -140,7 +142,7 @@ export default function invitationService(app) {
         invitedCount: counts?.invitedCount || 0,
         readyForReviewCount: counts?.readyForReviewCount || 0,
         shortlistedCount: counts?.shortlistedCount || 0,
-        rejectedCount: counts?.rejectedCount || 0,
+        closedCount: counts?.closedCount || 0,
       };
 
       return body;

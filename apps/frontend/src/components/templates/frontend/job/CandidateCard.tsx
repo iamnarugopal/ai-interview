@@ -27,20 +27,20 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
   return (
     <div
       className={`group relative overflow-hidden rounded-3xl border p-5 sm:p-6 lg:p-7 transition-all duration-500 ${
-        type === "rejected"
-          ? "border-red-200 bg-gradient-to-br from-red-50 via-rose-50 to-white shadow-sm"
+        type === "closed"
+          ? "border-red-200 bg-linear-to-br from-red-50 via-rose-50 to-white shadow-sm"
           : "border-slate-200/70 bg-white shadow-sm hover:shadow-xl hover:-translate-y-1"
       }`}
     >
       {/* Background Effects */}
-      {type === "rejected" ? (
+      {type === "closed" ? (
         <>
-          <div className="absolute inset-0 bg-gradient-to-br from-red-100/30 via-transparent to-rose-100/20" />
+          <div className="absolute inset-0 bg-linear-to-br from-red-100/30 via-transparent to-rose-100/20" />
           <div className="absolute top-0 right-0 w-40 h-40 bg-red-300/10 rounded-full blur-3xl" />
         </>
       ) : (
         <>
-          <div className="absolute inset-0 bg-gradient-to-br from-slate-50 via-white to-blue-50/30 opacity-70" />
+          <div className="absolute inset-0 bg-linear-to-br from-slate-50 via-white to-blue-50/30 opacity-70" />
           <div className="absolute -top-10 -right-10 w-40 h-40 rounded-full bg-primary/5 blur-3xl" />
         </>
       )}
@@ -52,7 +52,7 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
             <Link
               href={`/company/job/${params?.job_id}/interview/${item?.uniqueId}`}
               className={`transition-colors ${
-                type === "rejected"
+                type === "closed"
                   ? "text-red-900 hover:text-red-700"
                   : "text-slate-900 hover:text-primary"
               }`}
@@ -63,7 +63,7 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
 
           <p
             className={`text-sm sm:text-base mb-2 break-all ${
-              type === "rejected" ? "text-red-700/70" : "text-slate-500"
+              type === "closed" ? "text-red-700/70" : "text-slate-500"
             }`}
           >
             {item?.email}
@@ -71,7 +71,7 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
 
           <p
             className={`text-sm font-medium ${
-              type === "rejected" ? "text-red-600/70" : "text-slate-400"
+              type === "closed" ? "text-red-600/70" : "text-slate-400"
             }`}
           >
             Last Updated: {dayjs(item?.updated_at).fromNow()}
@@ -80,9 +80,19 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
 
         {/* Status + Actions */}
         <div className="flex flex-wrap items-center gap-3 xl:justify-end">
-          {type === "rejected" && (
-            <Badge className="bg-red-500 text-white font-semibold shadow hover:bg-destructive">
+          {item?.status === 5 && (
+            <Badge className="bg-red-100 text-black font-semibold shadow hover:bg-red-200">
               Rejected
+            </Badge>
+          )}
+          {item?.status === 6 && (
+            <Badge className="bg-orange-100 text-black font-semibold shadow hover:bg-orange-200">
+              Expired
+            </Badge>
+          )}
+          {item?.status === 7 && (
+            <Badge className="bg-gray-100 text-black font-semibold shadow hover:bg-gray-200">
+              Cancelled
             </Badge>
           )}
 
@@ -102,7 +112,7 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
             </Button>
           </Tooltip>
 
-          {type !== "rejected" && (
+          {type !== "closed" && (
             <>
               {type === "ready_for_review" && (
                 <Tooltip title="Shortlist">
@@ -128,7 +138,8 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
                     variant="outline"
                     className="rounded-full border-slate-200 hover:bg-amber-500 hover:text-white"
                     onClick={() =>
-                      statusModalOpen && statusModalOpen("ready_for_review", item)
+                      statusModalOpen &&
+                      statusModalOpen("ready_for_review", item)
                     }
                   >
                     <TbArrowBackUp />

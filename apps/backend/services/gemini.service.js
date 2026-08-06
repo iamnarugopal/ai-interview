@@ -230,6 +230,106 @@ Use exactly this structure:
         throw error;
       }
     },
+
+    generateInterviewResult: async ({ job, interviewHistory }) => {
+      try {
+        const prompt = `
+You are a senior technical interviewer.
+
+The interview has finished.
+
+Analyze the candidate's complete interview performance and return a hiring report.
+
+--------------------------------
+JOB
+--------------------------------
+
+Title:
+${job.title}
+
+Description:
+${job.description}
+
+Required Skills:
+${formatSkills(job.job_tags)}
+
+Experience:
+${job.experience_min} - ${job.experience_max} years
+
+--------------------------------
+INTERVIEW
+--------------------------------
+
+${interviewHistory
+  .map(
+    (item, index) => `
+Question ${index + 1}
+${item.question}
+
+Candidate Answer:
+${item.answer}
+
+Answer Score:
+${item.score}/10
+
+Answer Quality:
+${item.quality}
+`,
+  )
+  .join("\n")}
+
+--------------------------------
+RETURN ONLY JSON
+
+{
+  "overall_score":8.5,
+  "technical_score":8,
+  "communication_score":8,
+  "relevance_score":9,
+  "strengths":"Short paragraph",
+  "weaknesses":"Short paragraph",
+  "summary":"Short paragraph",
+  "recommendation":"hire"
+}
+
+Recommendation must be exactly one of:
+
+strong_hire
+hire
+consider
+no_hire
+`;
+
+        const response = await generateWithRetry(
+          ai,
+          {
+            model: app.config.GEMINI_MODEL,
+            contents: prompt,
+            config: {
+              temperature: 0.2,
+              responseMimeType: "application/json",
+            },
+          },
+          app,
+          3,
+        );
+
+        const text = response.text;
+
+        if (!text) {
+          throw new Error("Gemini returned an empty response");
+        }
+
+        const result = JSON.parse(text);
+
+        validateInterviewResult(result);
+
+        return result;
+      } catch (error) {
+        app.log.error(error, "Interview report generation failed");
+        throw error;
+      }
+    },
   };
 
   return service;
@@ -305,5 +405,44 @@ function validateGeminiResponse(result) {
 
   if (typeof result.nextQuestion !== "string" || !result.nextQuestion.trim()) {
     throw new Error("Gemini next question is missing");
+  }
+}
+
+function validateInterviewResult(result) {
+  if (!result || typeof result !== "object") {
+    throw new Error("Invalid interview report");
+  }
+
+  const scores = [
+    "overall_score",
+    "technical_score",
+    "communication_score",
+    "relevance_score",
+  ];
+
+  for (const key of scores) {
+    const value = Number(result[key]);
+
+    if (!Number.isFinite(value) || value < 0 || value > 10) {
+      throw new Error(`Invalid ${key}`);
+    }
+  }
+
+  const recommendations = ["strong_hire", "hire", "consider", "no_hire"];
+
+  if (!recommendations.includes(result.recommendation)) {
+    throw new Error("Invalid recommendation");
+  }
+
+  if (!result.summary?.trim()) {
+    throw new Error("Summary is missing");
+  }
+
+  if (!result.strengths?.trim()) {
+    throw new Error("Strengths are missing");
+  }
+
+  if (!result.weaknesses?.trim()) {
+    throw new Error("Weaknesses are missing");
   }
 }

@@ -119,7 +119,7 @@ const Login = () => {
       </div>
 
       <div className="mb-4 text-center font-bold">
-        <h6>Login</h6>
+        <h6>Company Login</h6>
       </div>
 
       {isEmailVerifyPending && (
@@ -205,7 +205,7 @@ const Login = () => {
             </Button>
           </div>
           <div className="relative text-center overflow-hidden">
-            <span className="relative after:content-[''] after:w-96 after:bg-gray-200 after:h-px after:block after:absolute after:right-full after:mr-5 after:top-1/2  before:content-[''] before:w-96 before:bg-gray-200 before:h-[1px] before:block before:absolute before:left-full before:ml-5 before:top-1/2">
+            <span className="relative after:content-[''] after:w-96 after:bg-gray-200 after:h-px after:block after:absolute after:right-full after:mr-5 after:top-1/2  before:content-[''] before:w-96 before:bg-gray-200 before:h-px before:block before:absolute before:left-full before:ml-5 before:top-1/2">
               Or
             </span>
           </div>

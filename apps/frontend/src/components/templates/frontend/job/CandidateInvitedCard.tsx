@@ -28,7 +28,7 @@ const CandidateInvitedCard: React.FC<CandidateInvitedCardProps> = ({
     <div
       className={`group relative overflow-hidden rounded-3xl border transition-all duration-500 p-6 sm:p-8 ${
         isExpired
-          ? "border-red-200 bg-gradient-to-br from-red-50 via-rose-50 to-white shadow-sm opacity-90"
+          ? "border-red-200 bg-linear-to-br from-red-50 via-rose-50 to-white shadow-sm opacity-90"
           : "border-slate-200/70 bg-white shadow-sm hover:shadow-xl"
       }`}
     >
@@ -81,6 +81,15 @@ const CandidateInvitedCard: React.FC<CandidateInvitedCardProps> = ({
                   +{item?.country_dial} {item?.phone_number}
                 </span>
               </div>
+              {(item?.status === 1 || item?.status === 2) && (
+                <div className="flex items-center gap-2">
+                  {item?.status === 1 ? (
+                    <Badge variant={"secondary"}>Invited</Badge>
+                  ) : (
+                    <Badge>Interview Started</Badge>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 

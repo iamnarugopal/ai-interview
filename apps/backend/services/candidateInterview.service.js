@@ -4,6 +4,104 @@ import { validateFile } from "../utils/upload.utils.js";
 import { formatVideo } from "../utils/video.utils.js";
 import crypto from "crypto";
 
+const persistInterviewMediaChunk = async ({
+  app,
+  session,
+  sessionUniqueId,
+  mediaType,
+  chunkIndex,
+  durationSeconds,
+  startedAt,
+  normalizedMimeType,
+  buffer,
+}) => {
+  const folder = [
+    "interviews",
+    `company_${session.company_id}`,
+    `job_${session.job_id}`,
+    `session_${session.unique_id}`,
+    mediaType,
+  ].join("/");
+
+  const publicId = `${mediaType}_chunk_${String(chunkIndex).padStart(5, "0")}`;
+
+  const uploaded = await app.cloudinary.upload(buffer, folder, {
+    resource_type: "video",
+    public_id: publicId,
+    overwrite: false,
+    eager_thumb: false,
+  });
+
+  try {
+    const [result] = await app.mysql.query(
+      `
+  INSERT INTO interview_media_chunks (
+    session_id,
+    media_type,
+    chunk_index,
+    cloudinary_public_id,
+    cloudinary_secure_url,
+    mime_type,
+    size_bytes,
+    duration_seconds,
+    started_at,
+    ended_at,
+    status
+  )
+
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `,
+      [
+        session.id,
+        mediaType,
+        chunkIndex,
+        uploaded.public_id,
+        uploaded.url,
+        normalizedMimeType,
+        uploaded.size || buffer.length,
+        durationSeconds,
+        startedAt ? new Date(startedAt) : null,
+        startedAt
+          ? new Date(new Date(startedAt).getTime() + durationSeconds * 1000)
+          : null,
+        "uploaded",
+      ],
+    );
+
+    app.log.info(
+      {
+        sessionUniqueId,
+        mediaType,
+        chunkIndex,
+        chunkId: result.insertId,
+      },
+      "Interview media chunk stored",
+    );
+
+    return {
+      id: result.insertId,
+      mediaType,
+      chunkIndex,
+      durationSeconds,
+      url: uploaded.url,
+      size: uploaded.size || buffer.length,
+      format: uploaded.format,
+      alreadyUploaded: false,
+    };
+  } catch (error) {
+    try {
+      await app.cloudinary.destroy(uploaded.public_id, "video");
+    } catch (cleanupError) {
+      app.log.error(
+        cleanupError,
+        "Failed to delete orphaned interview chunk",
+      );
+    }
+
+    throw error;
+  }
+};
+
 export default function candidateInterviewService(app) {
   const service = {
     startInterview: async (candidate, inviteUniqueId) => {
@@ -111,32 +209,7 @@ export default function candidateInterviewService(app) {
             throw error;
           }
 
-          if (
-            existingSession.status === "in_progress" &&
-            new Date(existingSession.ends_at) <= now
-          ) {
-            await connection.query(
-              `
-    UPDATE interview_sessions
-    SET status = 'expired'
-    WHERE id = ?
-    `,
-              [existingSession.id],
-            );
-
-            await connection.query(
-              `
-    UPDATE invitations
-    SET status = 6
-    WHERE id = ?
-    `,
-              [invitation.invitation_id],
-            );
-
-            const error = new Error("Interview session has expired");
-            error.statusCode = 400;
-            throw error;
-          }
+          await service.expireInterviewIfNeeded(existingSession);
 
           const [questions] = await connection.query(
             `
@@ -324,7 +397,6 @@ export default function candidateInterviewService(app) {
       }
     },
     getQuestionAudio: async (candidate, sessionUniqueId, questionUniqueId) => {
-      // 1. Validate session + question belongs to logged-in candidate
       const [rows] = await app.mysql.query(
         `
     SELECT
@@ -337,7 +409,8 @@ export default function candidateInterviewService(app) {
       ins.id AS session_id,
       ins.unique_id AS session_unique_id,
       ins.status AS session_status,
-      ins.ends_at
+      ins.ends_at,
+      ins.invitation_id
 
     FROM interview_questions iq
 
@@ -361,27 +434,27 @@ export default function candidateInterviewService(app) {
         throw error;
       }
 
-      // A completed session must still be allowed to serve audio for
-      // its outro question. An in_progress session must not be
-      // expired. Any other status (e.g. "expired") is rejected.
-      const isValidInProgress =
-        question.session_status === "in_progress" &&
-        new Date(question.ends_at) > new Date();
+      // Expire session if needed
+      if (question.session_status === "in_progress") {
+        await service.expireInterviewIfNeeded({
+          id: question.session_id,
+          invitation_id: question.invitation_id,
+          status: question.session_status,
+          ends_at: question.ends_at,
+        });
+      }
 
-      const isValidCompleted = question.session_status === "completed";
-
-      if (!isValidInProgress && !isValidCompleted) {
+      // Only completed sessions are allowed besides in-progress
+      if (
+        question.session_status !== "in_progress" &&
+        question.session_status !== "completed"
+      ) {
         const error = new Error("Interview is not active");
         error.statusCode = 400;
         throw error;
       }
 
-      // 3. Generate TTS
-      const audio = await app.elevenLabsService.textToSpeech(
-        question.question_text,
-      );
-
-      return audio;
+      return app.elevenLabsService.textToSpeech(question.question_text);
     },
     getSTTToken: async (candidate, sessionUniqueId) => {
       const [rows] = await app.mysql.query(
@@ -389,6 +462,7 @@ export default function candidateInterviewService(app) {
     SELECT
       id,
       unique_id,
+      invitation_id,
       status,
       ends_at
     FROM interview_sessions
@@ -406,10 +480,13 @@ export default function candidateInterviewService(app) {
         error.statusCode = 404;
         throw error;
       }
-      if (
-        session.status !== "in_progress" ||
-        new Date(session.ends_at) <= new Date()
-      ) {
+
+      // Expire session if needed
+      await service.expireInterviewIfNeeded(session);
+
+      // Refresh status after expiry check
+
+      if (session.status !== "in_progress") {
         const error = new Error("Interview is not active");
         error.statusCode = 400;
         throw error;
@@ -419,13 +496,6 @@ export default function candidateInterviewService(app) {
     },
     submitAnswer: async (candidate, sessionUniqueId, body) => {
       const { questionUniqueId, transcript, durationSeconds } = body || {};
-
-      console.log("res>>", candidate, sessionUniqueId, body);
-
-      // --------------------------------------------------
-      // 1. Basic validation
-      // --------------------------------------------------
-
       if (!questionUniqueId) {
         const error = new Error("Question ID is required");
         error.statusCode = 400;
@@ -493,29 +563,7 @@ export default function candidateInterviewService(app) {
         throw error;
       }
 
-      if (new Date(session.ends_at) <= new Date()) {
-        await app.mysql.query(
-          `
-UPDATE interview_sessions
-SET status = 'expired'
-WHERE id = ?
-`,
-          [session.id],
-        );
-
-        await app.mysql.query(
-          `
-UPDATE invitations
-SET status = 6
-WHERE id = ?
-`,
-          [session.invitation_id],
-        );
-
-        const error = new Error("Interview session has expired");
-        error.statusCode = 400;
-        throw error;
-      }
+      await service.expireInterviewIfNeeded(session);
 
       if (session.status !== "in_progress") {
         const error = new Error("Interview is not active");
@@ -676,6 +724,73 @@ WHERE id = ?
         : timeExpired;
 
       // --------------------------------------------------
+      // 9. Gemini evaluation
+      // --------------------------------------------------
+
+      let aiResult;
+
+      try {
+        aiResult = await app.geminiService.evaluateAnswer({
+          job: {
+            title: session.job_title,
+            description: session.job_description,
+            experience_min: session.experience_min,
+            experience_max: session.experience_max,
+          },
+
+          question: currentQuestion.question_text,
+
+          answer: transcript.trim(),
+
+          previousQuestions: interviewHistory,
+
+          remainingSeconds,
+        });
+      } catch (error) {
+        /**
+         * Candidate answer is already safely stored.
+         * Do NOT delete it if Gemini fails.
+         */
+        app.log.error(
+          {
+            error,
+            sessionUniqueId,
+            questionUniqueId,
+            answerId,
+          },
+          "Gemini failed after candidate answer was saved",
+        );
+
+        const geminiError = new Error(
+          "Your answer was saved, but we could not generate the next question. Please try again.",
+        );
+
+        geminiError.statusCode = 503;
+        throw geminiError;
+      }
+
+      // --------------------------------------------------
+      // 10. Save Gemini evaluation
+      // --------------------------------------------------
+
+      await app.mysql.query(
+        `
+UPDATE interview_answers
+SET
+  score = ?,
+  quality = ?,
+  ai_feedback = ?
+WHERE id = ?
+`,
+        [
+          aiResult.evaluation.score,
+          aiResult.evaluation.quality,
+          aiResult.evaluation.feedback,
+          answerId,
+        ],
+      );
+
+      // --------------------------------------------------
       // 9. If finished, don't generate another question
       // --------------------------------------------------
 
@@ -768,78 +883,6 @@ WHERE id = ?
           },
         };
       }
-
-      // --------------------------------------------------
-      // 10. Gemini evaluation + next question
-      // --------------------------------------------------
-
-      let aiResult;
-
-      try {
-        aiResult = await app.geminiService.evaluateAnswer({
-          job: {
-            title: session.job_title,
-            description: session.job_description,
-            experience_min: session.experience_min,
-            experience_max: session.experience_max,
-          },
-
-          question: currentQuestion.question_text,
-
-          answer: transcript.trim(),
-
-          previousQuestions: interviewHistory,
-
-          remainingSeconds,
-        });
-      } catch (error) {
-        /**
-         * IMPORTANT:
-         *
-         * Candidate answer is already safely stored.
-         * Do NOT delete it if Gemini fails.
-         */
-
-        app.log.error(
-          {
-            error,
-            sessionUniqueId,
-            questionUniqueId,
-            answerId,
-          },
-          "Gemini failed after candidate answer was saved",
-        );
-
-        const geminiError = new Error(
-          "Your answer was saved, but we could not generate the next question. Please try again.",
-        );
-
-        geminiError.statusCode = 503;
-        throw geminiError;
-      }
-
-      // --------------------------------------------------
-      // 11. Save Gemini evaluation
-      // --------------------------------------------------
-
-      await app.mysql.query(
-        `
-    UPDATE interview_answers
-
-    SET
-      score = ?,
-      quality = ?,
-      ai_feedback = ?
-
-    WHERE id = ?
-    `,
-        [
-          aiResult.evaluation.score,
-          aiResult.evaluation.quality,
-          aiResult.evaluation.feedback,
-          answerId,
-        ],
-      );
 
       // --------------------------------------------------
       // 12. Generate next question IDs / sequence
@@ -950,16 +993,29 @@ WHERE id = ?
     completeInterview: async (candidate, sessionUniqueId) => {
       const [rows] = await app.mysql.query(
         `
-    SELECT
-      id,
-      invitation_id,
-      candidate_id,
-      status
-    FROM interview_sessions
-    WHERE unique_id = ?
-      AND candidate_id = ?
-    LIMIT 1
-    `,
+SELECT
+  ins.id,
+  ins.invitation_id,
+  ins.candidate_id,
+  ins.status,
+  ins.ends_at,
+  ins.job_id,
+
+  j.title,
+  j.description,
+  j.experience_min,
+  j.experience_max
+
+FROM interview_sessions ins
+
+INNER JOIN jobs j
+ON j.id = ins.job_id
+
+WHERE ins.unique_id = ?
+AND ins.candidate_id = ?
+
+LIMIT 1
+`,
         [sessionUniqueId, candidate.id],
       );
 
@@ -975,46 +1031,141 @@ WHERE id = ?
         return true;
       }
 
-      if (session.status !== "in_progress") {
+      if (!["in_progress", "expired"].includes(session.status)) {
         const error = new Error("Interview cannot be completed");
         error.statusCode = 400;
         throw error;
       }
 
-      await app.mysql.query(
+      const [jobTagRows] = await app.mysql.query(
         `
+SELECT tag
+FROM job_tags
+WHERE job_id = ?
+ORDER BY tag ASC
+`,
+        [session.job_id],
+      );
+
+      const jobTags = jobTagRows.map((item) => item.tag);
+
+      const [historyRows] = await app.mysql.query(
+        `
+SELECT
+  iq.sequence_no,
+  iq.question_text,
+  ia.transcript,
+  ia.score,
+  ia.quality
+
+FROM interview_questions iq
+
+INNER JOIN interview_answers ia
+  ON ia.question_id = iq.id
+
+WHERE iq.session_id = ?
+
+ORDER BY iq.sequence_no ASC
+`,
+        [session.id],
+      );
+
+      const report = await app.geminiService.generateInterviewResult({
+        job: {
+          title: session.title,
+          description: session.description,
+          experience_min: session.experience_min,
+          experience_max: session.experience_max,
+          job_tags: jobTags,
+        },
+
+        interviewHistory: historyRows.map((item) => ({
+          question: item.question_text,
+          answer: item.transcript,
+          score: item.score,
+          quality: item.quality,
+        })),
+      });
+
+      app.log.info(report);
+
+      const connection = await app.mysql.getConnection();
+
+      try {
+        await connection.beginTransaction();
+
+        // Save interview report
+        await connection.query(
+          `
+    INSERT INTO interview_results (
+      session_id,
+      overall_score,
+      technical_score,
+      communication_score,
+      relevance_score,
+      strengths,
+      weaknesses,
+      summary,
+      recommendation,
+      generated_at
+    )
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
+    `,
+          [
+            session.id,
+            report.overall_score,
+            report.technical_score,
+            report.communication_score,
+            report.relevance_score,
+            report.strengths,
+            report.weaknesses,
+            report.summary,
+            report.recommendation,
+          ],
+        );
+
+        // Update interview session
+        await connection.query(
+          `
     UPDATE interview_sessions
     SET
       status = 'completed',
       completed_at = NOW()
     WHERE id = ?
     `,
-        [session.id],
-      );
+          [session.id],
+        );
 
-      await app.mysql.query(
-        `
+        // Update invitation
+        await connection.query(
+          `
     UPDATE invitations
     SET status = 3
     WHERE id = ?
     `,
-        [session.invitation_id],
-      );
+          [session.invitation_id],
+        );
+
+        await connection.commit();
+      } catch (error) {
+        await connection.rollback();
+        throw error;
+      } finally {
+        connection.release();
+      }
 
       return true;
     },
-    uploadMediaChunk: async (candidate, sessionUniqueId, file) => {
-      const mediaType = file.fields?.mediaType?.value;
+    uploadMediaChunk: async (candidate, sessionUniqueId, payload) => {
+      const { fields, file } = payload;
 
-      const chunkIndex = Number(file.fields?.chunkIndex?.value);
+      const mediaType = fields.mediaType;
 
-      const durationSeconds = Number(file.fields?.duration?.value);
+      const chunkIndex = Number(fields.chunkIndex);
 
-      const startedAt = file.fields?.startedAt?.value || null;
+      const durationSeconds = Number(fields.duration);
 
-      // --------------------------------------------------
-      // 1. Validate metadata
-      // --------------------------------------------------
+      const startedAt = fields.startedAt || null;
 
       if (!["camera", "screen"].includes(mediaType)) {
         const error = new Error("Invalid media type");
@@ -1034,22 +1185,32 @@ WHERE id = ?
         throw error;
       }
 
-      // --------------------------------------------------
-      // 2. Validate media file
-      // --------------------------------------------------
+      const allowedMimeTypes = [
+        "video/webm",
+        "video/mp4",
+        "video/x-matroska",
+        "application/octet-stream",
+      ];
 
-      const allowedMimeTypes = ["video/webm", "video/mp4"];
+      const normalizedMimeType =
+        file.mimetype ||
+        (file.filename?.endsWith(".webm") ? "video/webm" : null);
 
-      if (!allowedMimeTypes.includes(file.mimetype)) {
+      if (!normalizedMimeType || !allowedMimeTypes.includes(normalizedMimeType)) {
         const error = new Error("Unsupported media format");
 
         error.statusCode = 400;
         throw error;
       }
 
-      // --------------------------------------------------
-      // 3. Find interview session
-      // --------------------------------------------------
+      const buffer = file.buffer;
+
+      if (!buffer?.length) {
+        const error = new Error("Media chunk is empty");
+
+        error.statusCode = 400;
+        throw error;
+      }
 
       const [sessionRows] = await app.mysql.query(
         `
@@ -1081,8 +1242,6 @@ WHERE id = ?
         throw error;
       }
 
-      // Allow the last chunk to arrive immediately
-      // after interview completion.
       if (
         !["in_progress", "completed"].includes(session.status) ||
         (session.status === "in_progress" &&
@@ -1093,16 +1252,12 @@ WHERE id = ?
         throw error;
       }
 
-      // --------------------------------------------------
-      // 4. Check duplicate chunk
-      // --------------------------------------------------
-
       const [existingRows] = await app.mysql.query(
         `
   SELECT
     id,
     cloudinary_public_id,
-    cloudinary_url,
+    cloudinary_secure_url,
     duration_seconds
 
   FROM interview_media_chunks
@@ -1123,136 +1278,73 @@ WHERE id = ?
           mediaType,
           chunkIndex,
           durationSeconds: existingChunk.duration_seconds,
-          url: existingChunk.cloudinary_url,
+          url: existingChunk.cloudinary_secure_url,
           alreadyUploaded: true,
         };
       }
 
-      // --------------------------------------------------
-      // 5. Convert multipart file to Buffer
-      // --------------------------------------------------
+      const persistedChunk = await persistInterviewMediaChunk({
+        app,
+        session,
+        sessionUniqueId,
+        mediaType,
+        chunkIndex,
+        durationSeconds,
+        startedAt,
+        normalizedMimeType,
+        buffer,
+      });
 
-      const buffer = await file.toBuffer();
+      return persistedChunk;
+    },
+    expireInterviewIfNeeded: async (session) => {
+      if (session.status !== "in_progress") {
+        return;
+      }
 
-      if (!buffer?.length) {
-        const error = new Error("Media chunk is empty");
+      if (!session.ends_at) {
+        return;
+      }
 
+      const endsAt = new Date(session.ends_at);
+
+      if (Number.isNaN(endsAt.getTime()) || endsAt > new Date()) {
+        return;
+      }
+
+      const connection = await app.mysql.getConnection();
+
+      try {
+        await connection.beginTransaction();
+
+        await connection.query(
+          `
+      UPDATE interview_sessions
+      SET status = 'expired'
+      WHERE id = ?
+      `,
+          [session.id],
+        );
+
+        await connection.query(
+          `
+      UPDATE invitations
+      SET status = 6
+      WHERE id = ?
+      `,
+          [session.invitation_id],
+        );
+
+        await connection.commit();
+
+        const error = new Error("Interview session has expired");
         error.statusCode = 400;
         throw error;
-      }
-
-      // --------------------------------------------------
-      // 6. Build Cloudinary folder
-      // --------------------------------------------------
-
-      const folder = [
-        "interviews",
-        `company_${session.company_id}`,
-        `job_${session.job_id}`,
-        `session_${session.unique_id}`,
-        mediaType,
-      ].join("/");
-
-      const publicId = `${mediaType}_chunk_${String(chunkIndex).padStart(
-        5,
-        "0",
-      )}`;
-
-      // --------------------------------------------------
-      // 7. Upload using YOUR existing plugin
-      // --------------------------------------------------
-
-      let uploaded;
-
-      try {
-        uploaded = await app.cloudinary.upload(buffer, folder, {
-          resource_type: "video",
-
-          // Your upload() passes extraOptions directly
-          // to Cloudinary.
-          public_id: publicId,
-
-          overwrite: false,
-
-          // Don't generate thumbnails for every 10-15 sec
-          // interview chunk.
-          eager_thumb: false,
-        });
       } catch (error) {
-        app.log.error(
-          {
-            err: error,
-            sessionUniqueId,
-            mediaType,
-            chunkIndex,
-          },
-          "Interview media chunk upload failed",
-        );
-
+        await connection.rollback();
         throw error;
-      }
-
-      // --------------------------------------------------
-      // 8. Save metadata
-      // --------------------------------------------------
-
-      try {
-        const [result] = await app.mysql.query(
-          `
-  INSERT INTO interview_media_chunks (
-    session_id,
-    media_type,
-    chunk_index,
-    cloudinary_public_id,
-    cloudinary_url,
-    mime_type,
-    size_bytes,
-    duration_seconds,
-    started_at,
-    ended_at
-  )
-
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `,
-          [
-            session.id,
-            mediaType,
-            chunkIndex,
-            uploaded.public_id,
-            uploaded.url,
-            file.mimetype,
-            uploaded.size || buffer.length,
-            durationSeconds,
-            startedAt ? new Date(startedAt) : null,
-            startedAt
-              ? new Date(new Date(startedAt).getTime() + durationSeconds * 1000)
-              : null,
-          ],
-        );
-
-        return {
-          id: result.insertId,
-          mediaType,
-          chunkIndex,
-          durationSeconds,
-          url: uploaded.url,
-          size: uploaded.size || buffer.length,
-          format: uploaded.format,
-          alreadyUploaded: false,
-        };
-      } catch (error) {
-        // Cloudinary upload worked but DB insert failed.
-        // Clean up the orphaned file.
-        try {
-          await app.cloudinary.destroy(uploaded.public_id, "video");
-        } catch (cleanupError) {
-          app.log.error(
-            cleanupError,
-            "Failed to delete orphaned interview chunk",
-          );
-        }
-
-        throw error;
+      } finally {
+        connection.release();
       }
     },
   };

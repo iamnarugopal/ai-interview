@@ -67,7 +67,12 @@ export const useQuestionAudio = ({
 
         stopAudio();
 
-        const audio = audioRef.current;
+        let audio = audioRef.current;
+
+        for (let i = 0; i < 20 && !audio; i++) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          audio = audioRef.current;
+        }
 
         if (!audio) {
           throw new Error("Audio element not found.");
@@ -157,17 +162,15 @@ export const useQuestionAudio = ({
   }, []);
 
   const playCurrentQuestion = useCallback(
-    (sessionUniqueId?: string, questionUniqueId?: string) => {
-      if (!sessionUniqueId) return;
+    async (sessionUniqueId?: string, questionUniqueId?: string) => {
+      if (!sessionUniqueId || !questionUniqueId) {
+        return;
+      }
 
-      if (!questionUniqueId) return;
-
-      window.setTimeout(() => {
-        playQuestion({
-          sessionUniqueId,
-          questionUniqueId,
-        });
-      }, 700);
+      await playQuestion({
+        sessionUniqueId,
+        questionUniqueId,
+      });
     },
     [playQuestion],
   );

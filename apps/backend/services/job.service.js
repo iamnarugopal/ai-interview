@@ -122,15 +122,22 @@ export default function jobService(app) {
       const {
         status,
         search,
-        // 🔮 future filters — just uncomment when needed
         // theme_id,
         // date_from,
         // date_to,
         // limit = 10,
         // page = 1,
       } = filters;
-      let query = `SELECT * FROM jobs WHERE company_id = ? AND deleted_at IS NULL`;
+
+      let query = `
+    SELECT *
+    FROM jobs
+    WHERE company_id = ?
+      AND deleted_at IS NULL
+  `;
+
       const params = [companyId];
+
       if (status !== undefined) {
         if (status === "active" || status === 1 || status === "1") {
           query += ` AND is_active = 1`;
@@ -144,21 +151,42 @@ export default function jobService(app) {
         params.push(`%${search}%`);
       }
 
-      // 🔮 future filters
-      // if (theme_id) { query += ` AND theme_id = ?`; params.push(theme_id); }
-      // if (date_from) { query += ` AND created_at >= ?`; params.push(date_from); }
-      // if (date_to)   { query += ` AND created_at <= ?`; params.push(date_to); }
+      // Future filters
+      // if (theme_id) {
+      //   query += ` AND theme_id = ?`;
+      //   params.push(theme_id);
+      // }
+      // if (date_from) {
+      //   query += ` AND created_at >= ?`;
+      //   params.push(date_from);
+      // }
+      // if (date_to) {
+      //   query += ` AND created_at <= ?`;
+      //   params.push(date_to);
+      // }
 
       query += ` ORDER BY created_at DESC`;
 
       const [[jobs], [activeCount], [inactiveCount]] = await Promise.all([
         app.mysql.query(query, params),
         app.mysql.query(
-          `SELECT COUNT(*) as count FROM jobs WHERE company_id = ? AND is_active = 1 AND deleted_at IS NULL`,
+          `
+      SELECT COUNT(*) AS count
+      FROM jobs
+      WHERE company_id = ?
+        AND is_active = 1
+        AND deleted_at IS NULL
+      `,
           [companyId],
         ),
         app.mysql.query(
-          `SELECT COUNT(*) as count FROM jobs WHERE company_id = ? AND is_active = 0 AND deleted_at IS NULL`,
+          `
+      SELECT COUNT(*) AS count
+      FROM jobs
+      WHERE company_id = ?
+        AND is_active = 0
+        AND deleted_at IS NULL
+      `,
           [companyId],
         ),
       ]);
@@ -171,15 +199,27 @@ export default function jobService(app) {
         };
       }
 
-      const jobIds = jobs.map((j) => j.id);
+      const jobIds = jobs.map((job) => job.id);
 
       const [tagsRes, invitationsRes] = await Promise.all([
-        app.mysql.query(`SELECT * FROM job_tags WHERE job_id IN (?)`, [jobIds]),
         app.mysql.query(
-          `SELECT job_id, status, COUNT(*) as count
-       FROM invitations
-       WHERE job_id IN (?)
-       GROUP BY job_id, status`,
+          `
+      SELECT *
+      FROM job_tags
+      WHERE job_id IN (?)
+      `,
+          [jobIds],
+        ),
+        app.mysql.query(
+          `
+      SELECT
+        job_id,
+        status,
+        COUNT(*) AS count
+      FROM invitations
+      WHERE job_id IN (?)
+      GROUP BY job_id, status
+      `,
           [jobIds],
         ),
       ]);
@@ -187,44 +227,67 @@ export default function jobService(app) {
       const [allTags] = tagsRes;
       const [allInvitations] = invitationsRes;
 
-      // 🧠 create maps (O(1) lookup)
+      // -----------------------------
+      // Tags Map
+      // -----------------------------
+
       const tagMap = {};
+
       allTags.forEach((tag) => {
-        if (!tagMap[tag.job_id]) tagMap[tag.job_id] = [];
+        if (!tagMap[tag.job_id]) {
+          tagMap[tag.job_id] = [];
+        }
+
         tagMap[tag.job_id].push(tag);
       });
 
-      const statusLabelMap = {
-        1: "invited_count",
-        3: "ready_for_review_count",
-        4: "shortlisted_count",
-        5: "rejected_count",
-      };
+      // -----------------------------
+      // Invitation Counts Map
+      // -----------------------------
 
       const defaultCounts = {
-        invited_count: 0,
-        ready_for_review_count: 0,
-        shortlisted_count: 0,
-        rejected_count: 0,
+        invited_count: 0, // Status 1 + 2
+        ready_for_review_count: 0, // Status 3
+        shortlisted_count: 0, // Status 4
+        closed_count: 0, // Status 5 + 6 + 7
       };
 
-      console.log("allInvitations>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>", allInvitations);
-      
-
       const invitationMap = {};
+
       allInvitations.forEach(({ job_id, status, count }) => {
         if (!invitationMap[job_id]) {
           invitationMap[job_id] = { ...defaultCounts };
         }
 
-        const key = statusLabelMap[status];
+        switch (Number(status)) {
+          case 1:
+          case 2:
+            invitationMap[job_id].invited_count += Number(count);
+            break;
 
-        if (key) {
-          invitationMap[job_id][key] = Number(count);
+          case 3:
+            invitationMap[job_id].ready_for_review_count += Number(count);
+            break;
+
+          case 4:
+            invitationMap[job_id].shortlisted_count += Number(count);
+            break;
+
+          case 5:
+          case 6:
+          case 7:
+            invitationMap[job_id].closed_count += Number(count);
+            break;
+
+          default:
+            break;
         }
       });
 
-      // 🔥 final mapping (NO DB calls here)
+      // -----------------------------
+      // Final Response
+      // -----------------------------
+
       const formattedJobs = jobs.map((job) => ({
         job: {
           ...job,

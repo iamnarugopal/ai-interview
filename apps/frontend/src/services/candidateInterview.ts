@@ -74,10 +74,10 @@ export const candidateInterviewApi = baseApi.injectEndpoints({
       ApiResponse<MediaChunkResponse>,
       {
         sessionUniqueId: string;
-        file: Blob;
+        file: File | Blob;
         mediaType: "camera" | "screen";
         chunkIndex: number;
-        duration: number;
+        durationSeconds: number;
         startedAt: string;
       }
     >({
@@ -86,15 +86,14 @@ export const candidateInterviewApi = baseApi.injectEndpoints({
         file,
         mediaType,
         chunkIndex,
-        duration,
+        durationSeconds,
         startedAt,
       }) => {
         const formData = new FormData();
 
-        // Put fields first.
         formData.append("mediaType", mediaType);
         formData.append("chunkIndex", String(chunkIndex));
-        formData.append("duration", String(duration));
+        formData.append("duration", String(durationSeconds));
         formData.append("startedAt", startedAt);
 
         formData.append(
@@ -109,6 +108,9 @@ export const candidateInterviewApi = baseApi.injectEndpoints({
           body: formData,
         };
       },
+
+      transformResponse: (response: ApiResponse<MediaChunkResponse>) =>
+        response,
     }),
   }),
 });

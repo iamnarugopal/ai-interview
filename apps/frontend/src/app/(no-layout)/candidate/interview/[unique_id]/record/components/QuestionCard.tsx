@@ -42,10 +42,12 @@ const QuestionCard = ({
   transcript,
   partialTranscript,
 }: QuestionCardProps) => {
+  const isOutro = question?.type === "outro";
+
   return (
     <div className="flex min-w-0 flex-col lg:border-l lg:pl-8">
       <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-400">
-        Question {question?.sequence ?? ""}
+        {isOutro ? "Closing" : `Question ${question?.sequence ?? ""}`}
       </p>
 
       <h2 className="max-w-3xl text-lg font-medium leading-relaxed tracking-tight text-gray-950">
@@ -53,11 +55,13 @@ const QuestionCard = ({
       </h2>
 
       <p className="mt-4 max-w-2xl text-sm leading-6 text-gray-500">
-        {isAISpeaking
-          ? "Listen carefully to the complete question."
-          : canAnswer
-            ? "You can start answering whenever you're ready."
-            : "The AI is preparing your question."}
+        {isOutro
+          ? "Please listen to the closing message. You'll be redirected shortly."
+          : isAISpeaking
+            ? "Listen carefully to the complete question."
+            : canAnswer
+              ? "You can start answering whenever you're ready."
+              : "The AI is preparing your question."}
       </p>
 
       {(isRecording || isSubmittingAnswer) && (
@@ -95,44 +99,46 @@ const QuestionCard = ({
         </>
       )}
 
-      <div className="mt-7">
-        <Button
-          type="button"
-          size="lg"
-          disabled={
-            !canAnswer || isAISpeaking || isAudioLoading || isSubmittingAnswer
-          }
-          className="rounded-full px-7"
-          onClick={onAnswer}
-        >
-          {isSubmittingAnswer ? (
-            <>
-              <FaSpinner className="animate-spin" />
-              Submitting...
-            </>
-          ) : isAudioLoading ? (
-            <>
-              <FaSpinner className="animate-spin" />
-              Preparing...
-            </>
-          ) : isAISpeaking ? (
-            <>
-              <FaVolumeHigh />
-              Listen to Question
-            </>
-          ) : isRecording ? (
-            <>
-              <FaCircle className="text-red-500 animate-pulse" />
-              Submit Answer
-            </>
-          ) : (
-            <>
-              <FaMicrophone />
-              Answer Now
-            </>
-          )}
-        </Button>
-      </div>
+      {!isOutro && (
+        <div className="mt-7">
+          <Button
+            type="button"
+            size="lg"
+            disabled={
+              !canAnswer || isAISpeaking || isAudioLoading || isSubmittingAnswer
+            }
+            className="rounded-full px-7"
+            onClick={onAnswer}
+          >
+            {isSubmittingAnswer ? (
+              <>
+                <FaSpinner className="animate-spin" />
+                Submitting...
+              </>
+            ) : isAudioLoading ? (
+              <>
+                <FaSpinner className="animate-spin" />
+                Preparing...
+              </>
+            ) : isAISpeaking ? (
+              <>
+                <FaVolumeHigh />
+                Listen to Question
+              </>
+            ) : isRecording ? (
+              <>
+                <FaCircle className="text-red-500 animate-pulse" />
+                Submit Answer
+              </>
+            ) : (
+              <>
+                <FaMicrophone />
+                Answer Now
+              </>
+            )}
+          </Button>
+        </div>
+      )}
     </div>
   );
 };

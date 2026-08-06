@@ -4,6 +4,7 @@ import routes from "./routes/index.js";
 
 const app = Fastify({
   logger: true,
+  bodyLimit: 50 * 1024 * 1024,
 });
 
 app.get("/", async () => {

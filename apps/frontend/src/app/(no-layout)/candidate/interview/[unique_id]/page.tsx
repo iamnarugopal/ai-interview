@@ -4,12 +4,8 @@ import { Button } from "@/components/ui/button";
 import Image from "next/image";
 import Link from "next/link";
 import InvitationShimmer from "@/components/elements/InvitationShimmer";
-import { FaPause, FaPlay } from "react-icons/fa";
-import Hls from "hls.js";
 import { useRouter } from "next/navigation";
 import { useGetCandidateInviteJobDetailQuery } from "@/services/candidate";
-import { toast } from "react-toastify";
-import { VideoStatus } from "@/types/candidate";
 import {
   ArrowRight,
   BriefcaseBusiness,
@@ -21,7 +17,8 @@ import {
   MonitorUp,
   Sparkles,
 } from "lucide-react";
-
+import DOMPurify from "dompurify";
+import "./style.css";
 interface InterviewsProps {
   params: Promise<{ unique_id: string }>;
 }
@@ -52,44 +49,37 @@ const Interviews: React.FC<InterviewsProps> = ({ params }) => {
   } = useGetCandidateInviteJobDetailQuery(Number(unique_id));
 
   const themeColor = jobDetail?.data?.jobDetail?.theme?.theme_color;
+  const safeHtml = jobDetail?.data?.jobDetail?.description
+    ? DOMPurify.sanitize(jobDetail?.data?.jobDetail?.description)
+    : "";
 
   return (
-    <section className="bg-gray-50 py-10 lg:py-20 min-h-screen items-center flex">
+    <section className="bg-gray-50 py-10">
       <div className="container">
-        <div className="rounded-xl bg-white p-5 shadow-xl sm:p-8 lg:p-10">
+        <div className="">
           {isJobDetailLoading ? (
             <InvitationShimmer />
           ) : (
             <div>
               {/* Company */}
-              <div className="mb-8 flex items-center gap-4 border-b pb-6">
-                {jobDetail?.data?.jobDetail?.theme?.logo ? (
-                  <Image
-                    src={jobDetail.data.jobDetail.theme.logo}
-                    width={160}
-                    height={60}
-                    alt="Company logo"
-                    className="max-h-14 w-auto object-contain"
-                  />
-                ) : (
-                  <div className="flex size-12 items-center justify-center rounded-xl bg-gray-100">
-                    <Building2 className="size-6 text-gray-500" />
-                  </div>
-                )}
-
-                <div>
-                  <p className="text-sm text-gray-500">Interview with</p>
-                  <h3 className="font-semibold text-gray-900">
-                    {jobDetail?.data?.jobDetail?.company?.organization_name}
-                  </h3>
-                </div>
+              <div className="mb-8 flex items-center gap-4">
+                <Image
+                  src={
+                    jobDetail?.data?.jobDetail?.theme?.logo ||
+                    "/images/logo.svg"
+                  }
+                  width={160}
+                  height={60}
+                  alt="Company logo"
+                  className="max-h-14 w-auto object-contain"
+                />
               </div>
 
               <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
                 {/* Job details */}
                 <div>
                   <p className="mb-2 text-sm font-medium text-primary">
-                    AI Interview
+                    {jobDetail?.data?.jobDetail?.company?.organization_name}
                   </p>
 
                   <h1 className="mb-4 text-2xl font-semibold tracking-tight sm:text-3xl">
@@ -132,9 +122,14 @@ const Interviews: React.FC<InterviewsProps> = ({ params }) => {
                   {jobDetail?.data?.jobDetail?.description && (
                     <div className="mb-8">
                       <h3 className="mb-2 font-semibold">About this role</h3>
-                      <p className="leading-7 text-gray-600">
-                        {jobDetail.data.jobDetail.description}
-                      </p>
+                      {/* <p className="leading-7 text-gray-600">{safeHtml}</p> */}
+
+                      <div
+                        className="browser-defaults"
+                        dangerouslySetInnerHTML={{
+                          __html: safeHtml,
+                        }}
+                      />
                     </div>
                   )}
 

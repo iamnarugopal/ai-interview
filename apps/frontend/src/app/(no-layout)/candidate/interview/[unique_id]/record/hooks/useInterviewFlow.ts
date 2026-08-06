@@ -11,6 +11,9 @@ import {
 } from "@/services/candidateInterview";
 import { useElevenLabsSTT } from "./useElevenLabsSTT";
 import { useRouter } from "next/navigation";
+import { useInterviewChunkRecorder } from "./useInterviewChunkRecorder/useInterviewChunkRecorder";
+import { useScreenShare } from "./useScreenShare";
+import { toast } from "react-toastify";
 
 interface UseInterviewFlowProps {
   uniqueId: string;
@@ -19,6 +22,8 @@ interface UseInterviewFlowProps {
 
   audioDeviceId?: string | null;
 }
+
+const OUTRO_COMPLETION_DELAY_MS = 1000;
 
 export const useInterviewFlow = ({
   uniqueId,
@@ -31,11 +36,27 @@ export const useInterviewFlow = ({
    * Hooks
    * ------------------------------------------------------------------
    */
+
   const [completeInterviewApi] = useCompleteInterviewMutation();
   const interview = useInterview({
     uniqueId,
     videoDeviceId,
     audioDeviceId,
+  });
+
+  const screenShare = useScreenShare({
+    onEnded: async () => {
+      toast.error("Screen sharing has stopped.");
+
+      try {
+        await Promise.all([
+          cameraChunkRecorder.stop(),
+          screenChunkRecorder.stop(),
+        ]);
+      } finally {
+        interview.stopInterview();
+      }
+    },
   });
 
   const audio = useQuestionAudio({
@@ -48,9 +69,23 @@ export const useInterviewFlow = ({
         return;
       }
 
+      const sessionUniqueId = interview.session.uniqueId;
+
+      await new Promise((resolve) =>
+        setTimeout(resolve, OUTRO_COMPLETION_DELAY_MS),
+      );
+
       try {
+        await Promise.all([
+          cameraChunkRecorder.stop(),
+          screenChunkRecorder.stop(),
+        ]);
+
+        screenShare.stop();
+        interview.stopStreams();
+
         await completeInterviewApi({
-          sessionUniqueId: interview.session.uniqueId,
+          sessionUniqueId,
         }).unwrap();
       } catch (error) {
         console.error(error);
@@ -70,6 +105,20 @@ export const useInterviewFlow = ({
     sessionUniqueId: interview.session?.uniqueId ?? "",
     streamRef: interview.cameraStreamRef, // add this
   });
+
+  const cameraChunkRecorder = useInterviewChunkRecorder({
+    sessionUniqueId: interview.session?.uniqueId ?? "",
+    mediaType: "camera",
+    chunkDuration: 10000,
+  });
+
+  const screenChunkRecorder = useInterviewChunkRecorder({
+    sessionUniqueId: interview.session?.uniqueId ?? "",
+    mediaType: "screen",
+    chunkDuration: 10000,
+    videoBitsPerSecond: 800_000,
+  });
+
   /**
    * ------------------------------------------------------------------
    * Local state
@@ -100,7 +149,11 @@ export const useInterviewFlow = ({
     cameraVideoRef,
     cameraStreamRef,
 
-    startInterview: startInterviewSession,
+    beginStarting,
+    startCamera,
+    createSession,
+    failStart,
+    markInterviewStarted,
     stopInterview,
 
     setCurrentQuestion,
@@ -156,6 +209,7 @@ export const useInterviewFlow = ({
    */
 
   useEffect(() => {
+
     if (!interviewStarted) {
       return;
     }
@@ -182,24 +236,94 @@ export const useInterviewFlow = ({
    * ------------------------------------------------------------------
    */
 
-  const startInterview = useCallback(() => {
-    return startInterviewSession();
-  }, [startInterviewSession]);
+  const startInterview = useCallback(async () => {
+    if (!beginStarting()) {
+      return;
+    }
 
-  /**
-   * ------------------------------------------------------------------
-   * Submit Answer
-   * ------------------------------------------------------------------
-   *
-   * This function is responsible for:
-   *
-   * 1. Preparing FormData
-   * 2. Calling submit answer API
-   * 3. Updating current question
-   * 4. Resetting recorder
-   *
-   * Right now the API call is a placeholder.
-   */
+    let cameraStream: MediaStream;
+
+    try {
+      cameraStream = await startCamera();
+    } catch (error) {
+      console.error(error);
+
+      failStart(error);
+
+      throw error;
+    }
+
+    let screenStream: MediaStream;
+
+    try {
+      screenStream = await screenShare.start();
+    } catch (error) {
+      console.error(error);
+
+      screenShare.stop();
+
+      const screenShareError =
+        error instanceof Error
+          ? error
+          : new Error("Screen sharing is required.");
+
+      failStart(
+        screenShareError,
+        screenShareError.name === "NotAllowedError"
+          ? "Screen sharing is required."
+          : screenShareError.message,
+      );
+
+      throw error;
+    }
+
+    let sessionData: Awaited<ReturnType<typeof createSession>>;
+
+    try {
+      sessionData = await createSession();
+    } catch (error) {
+      console.error(error);
+
+      screenShare.stop();
+
+      failStart(error);
+
+      throw error;
+    }
+
+    try {
+      const sessionUniqueId = sessionData.session.uniqueId;
+
+      await cameraChunkRecorder.start(cameraStream, sessionUniqueId);
+      await screenChunkRecorder.start(screenStream, sessionUniqueId);
+
+      markInterviewStarted();
+
+      return sessionData;
+    } catch (error) {
+      console.error(error);
+
+      await Promise.all([
+        cameraChunkRecorder.stop(),
+        screenChunkRecorder.stop(),
+      ]);
+
+      screenShare.stop();
+
+      failStart(error);
+
+      throw error;
+    }
+  }, [
+    beginStarting,
+    startCamera,
+    createSession,
+    failStart,
+    markInterviewStarted,
+    cameraChunkRecorder,
+    screenChunkRecorder,
+    screenShare,
+  ]);
 
   const submitRecordedAnswer = useCallback(
     async (
@@ -253,15 +377,11 @@ export const useInterviewFlow = ({
       }
     },
     [
-      currentQuestion,
       recordingTime,
       resetRecording,
-      session,
       setCurrentQuestion,
-      stopInterview,
       submitAnswer,
       interview,
-      stt.transcript,
     ],
   );
 
@@ -303,21 +423,38 @@ export const useInterviewFlow = ({
     stopAnswerRecording,
   ]);
 
-  /**
-   * ------------------------------------------------------------------
-   * Cleanup
-   * ------------------------------------------------------------------
-   */
+  const cameraChunkRecorderRef = useRef(cameraChunkRecorder);
+  cameraChunkRecorderRef.current = cameraChunkRecorder;
+
+  const screenChunkRecorderRef = useRef(screenChunkRecorder);
+  screenChunkRecorderRef.current = screenChunkRecorder;
+
+  const screenShareRef = useRef(screenShare);
+  screenShareRef.current = screenShare;
+
+  const cleanupRef = useRef(cleanup);
+  cleanupRef.current = cleanup;
+
+  const stopAudioRef = useRef(stopAudio);
+  stopAudioRef.current = stopAudio;
+
+  const stopInterviewRef = useRef(stopInterview);
+  stopInterviewRef.current = stopInterview;
 
   useEffect(() => {
     return () => {
-      cleanup();
+      void cameraChunkRecorderRef.current.stop();
+      void screenChunkRecorderRef.current.stop();
 
-      stopAudio();
+      screenShareRef.current.stop();
 
-      stopInterview();
+      cleanupRef.current();
+
+      stopAudioRef.current();
+
+      stopInterviewRef.current();
     };
-  }, [cleanup, stopAudio, stopInterview]);
+  }, []);
 
   /**
    * ------------------------------------------------------------------
@@ -375,6 +512,9 @@ export const useInterviewFlow = ({
       recordingTime,
 
       isSubmittingAnswer,
+
+      cameraUploading: cameraChunkRecorder.isUploading,
+      screenUploading: screenChunkRecorder.isUploading,
     },
 
     actions: {

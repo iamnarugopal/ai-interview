@@ -66,20 +66,25 @@ export const useInterview = ({
 
     stopStreams();
 
+    console.log({
+      videoDeviceId,
+      audioDeviceId,
+    });
+
+    const devices = await navigator.mediaDevices.enumerateDevices();
+
+    console.table(devices);
+
     const stream = await navigator.mediaDevices.getUserMedia({
       video: videoDeviceId
         ? {
-            deviceId: {
-              exact: videoDeviceId,
-            },
+            deviceId: videoDeviceId,
           }
         : true,
 
       audio: audioDeviceId
         ? {
-            deviceId: {
-              exact: audioDeviceId,
-            },
+            deviceId: audioDeviceId,
           }
         : true,
     });
@@ -89,35 +94,18 @@ export const useInterview = ({
     return stream;
   }, [videoDeviceId, audioDeviceId, stopStreams]);
 
-  const startInterview = useCallback(async () => {
-    if (isStarting) return;
+  const beginStarting = useCallback(() => {
+    if (startStatus === "starting" || startStatus === "started") {
+      return false;
+    }
 
-    try {
-      setStartStatus("starting");
+    setStartStatus("starting");
 
-      // 1. Start camera + microphone
-      await startCamera();
+    return true;
+  }, [startStatus]);
 
-      // 2. Create interview session
-      const response = await createInterviewSession(uniqueId).unwrap();
-
-      if (!response.success || !response.data) {
-        throw new Error(response.message || "Unable to start interview.");
-      }
-
-      // 3. Save session
-      setSession(response.data.session);
-
-      // 4. Save first question
-      setCurrentQuestion(response.data.question);
-
-      // 5. Mark interview started
-      setStartStatus("started");
-
-      return response.data;
-    } catch (error) {
-      console.error(error);
-
+  const failStart = useCallback(
+    (error?: unknown, fallbackMessage?: string) => {
       stopStreams();
 
       setStartStatus("error");
@@ -130,19 +118,34 @@ export const useInterview = ({
         name?: string;
       };
 
-      if (apiError.name === "NotAllowedError") {
+      if (fallbackMessage) {
+        toast.error(fallbackMessage);
+      } else if (apiError?.name === "NotAllowedError") {
         toast.error("Camera and microphone permission is required.");
+      } else if (apiError?.message) {
+        toast.error(apiError.message);
+      } else if (apiError?.data?.message) {
+        toast.error(apiError.data.message);
       } else {
-        toast.error(
-          apiError.data?.message ||
-            apiError.message ||
-            "Unable to start interview.",
-        );
+        toast.error("Unable to start interview.");
       }
+    },
+    [stopStreams],
+  );
 
-      throw error;
+  const createSession = useCallback(async () => {
+    const response = await createInterviewSession(uniqueId).unwrap();
+
+    if (!response.success || !response.data) {
+      throw new Error(response.message || "Unable to start interview.");
     }
-  }, [isStarting, uniqueId, startCamera, stopStreams, createInterviewSession]);
+
+    setSession(response.data.session);
+
+    setCurrentQuestion(response.data.question);
+
+    return response.data;
+  }, [uniqueId, createInterviewSession]);
 
   useEffect(() => {
     if (!interviewStarted) {
@@ -192,6 +195,10 @@ export const useInterview = ({
     };
   }, [interviewStarted, session?.startedAt, session?.endsAt]);
 
+  const markInterviewStarted = useCallback(() => {
+    setStartStatus("started");
+  }, []);
+
   const stopInterview = useCallback(() => {
     stopStreams();
 
@@ -206,20 +213,19 @@ export const useInterview = ({
     setOutro(null);
   }, [stopStreams]);
 
-  const completeInterview = useCallback(
-    (outroText?: string | null) => {
-      // Interview finished naturally — stop media, but KEEP session/UI
-      // so a completion screen can render instead of bouncing to Start.
-      stopStreams();
-      setPendingCompletion(true);
-      setOutro(outroText ?? null);
-    },
-    [stopStreams],
-  );
+  const completeInterview = useCallback((outroText?: string | null) => {
+    // Don't stop camera/mic yet.
+    // Wait until the outro finishes playing.
+
+    setPendingCompletion(true);
+    setOutro(outroText ?? null);
+  }, []);
 
   const finishInterview = useCallback(() => {
+    stopStreams();
+
     setStartStatus("completed");
-  }, []);
+  }, [stopStreams]);
 
   useEffect(() => {
     return () => {
@@ -249,7 +255,15 @@ export const useInterview = ({
 
     cameraStreamRef,
 
-    startInterview,
+    beginStarting,
+
+    startCamera,
+
+    createSession,
+
+    failStart,
+
+    markInterviewStarted,
 
     stopInterview,
 

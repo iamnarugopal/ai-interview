@@ -330,13 +330,12 @@ export default function candidateService(app) {
     },
     getDashboardData: async (candidate) => {
       try {
-        const RESUME_GRACE_HOURS = 2;
-
         const [invitations] = await app.mysql.query(
           `
       SELECT
         i.*,
 
+        s.id AS session_id,
         s.unique_id AS session_unique_id,
         s.status AS session_status,
         s.started_at AS session_started_at,
@@ -357,34 +356,52 @@ export default function candidateService(app) {
       WHERE
         LOWER(i.email) = LOWER(?)
         AND (
-          -- Not yet started: normal invited flow, must not be expired
-          (i.status = 1 AND i.expiry_date > NOW())
-
-          OR
-
-          -- Already started: keep visible for a grace window so an
-          -- accidental browser close still lets them resume, even if
-          -- the interview's own end time has technically passed.
           (
-            i.status = 2
-            AND s.started_at IS NOT NULL
-            AND s.started_at > (NOW() - INTERVAL ? HOUR)
+            i.status = 1
+            AND i.expiry_date > NOW()
+          )
+          OR
+          (
+             i.status = 2
+              AND s.status = 'in_progress'
           )
         )
 
       ORDER BY i.created_at DESC
       `,
-          [candidate.email, RESUME_GRACE_HOURS],
+          [candidate.email],
         );
 
         const jobs = [];
 
         for (const invite of invitations) {
+          // Expire interview if needed
+          if (
+            invite.status === 2 &&
+            invite.session_id &&
+            invite.session_status === "in_progress"
+          ) {
+            try {
+              await app.candidateInterviewService.expireInterviewIfNeeded({
+                id: invite.session_id,
+                invitation_id: invite.id,
+                status: invite.session_status,
+                ends_at: invite.session_ends_at,
+              });
+            } catch (error) {
+              // Interview expired, don't show it
+              if (error.statusCode === 400) {
+                continue;
+              }
+
+              throw error;
+            }
+          }
+
           const job = await app.jobService.getJobById(invite.company_id, {
             id: invite.job_id,
           });
 
-          // Skip if the job doesn't exist or is inactive
           if (!job || job.is_active !== 1) {
             continue;
           }
@@ -392,8 +409,6 @@ export default function candidateService(app) {
           jobs.push({
             invite,
             job,
-            // Lets the frontend distinguish "Start Interview" vs
-            // "Resume Interview" without a second lookup.
             resumeSession:
               invite.session_status === "in_progress"
                 ? {

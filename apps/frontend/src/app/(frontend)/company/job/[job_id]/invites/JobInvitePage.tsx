@@ -64,10 +64,19 @@ const JobInvitePage = () => {
     setValue,
   } = useForm<FormInputs>();
 
-  const statusId =
-    status && status in InvitationStatus
-      ? InvitationStatus[status as keyof typeof InvitationStatus]
-      : 1;
+  const STATUS_MAP = {
+    invited: "1,2",
+    ready_for_review: "3",
+    shortlisted: "4",
+    closed: "5,6,7",
+  } as const;
+
+  const statusId = STATUS_MAP[status as keyof typeof STATUS_MAP] ?? "1,2";
+
+  // const statusId =
+  //   status && status in InvitationStatus
+  //     ? InvitationStatus[status as keyof typeof InvitationStatus]
+  //     : 1;
 
   const { data: phoneCodeList } = useGetCountriesQuery();
   const {
@@ -290,10 +299,10 @@ const JobInvitePage = () => {
                       )
                     </TabsTrigger>
                     <TabsTrigger
-                      value="rejected"
+                      value="closed"
                       className="py-2 h-11 px-6 sm:px-10 border-b-2 bg-transparent border-transparent rounded-none data-[state=active]:text-primary data-[state=active]:border-primary data-[state=active]:shadow-none"
                     >
-                      Rejected ({invitationList?.data?.rejectedCount || 0})
+                      Closed ({invitationList?.data?.closedCount || 0})
                     </TabsTrigger>
                   </TabsList>
                 </div>
@@ -520,7 +529,7 @@ const JobInvitePage = () => {
                       <NotFound />
                     )}
                   </TabsContent>
-                  <TabsContent value="rejected">
+                  <TabsContent value="closed">
                     {!!invitationList?.data?.invitations &&
                     invitationList?.data?.invitations?.length > 0 ? (
                       <div className="flex flex-col gap-4 mt-4">
@@ -530,7 +539,7 @@ const JobInvitePage = () => {
                               item={item}
                               key={index}
                               params={params}
-                              type="rejected"
+                              type="closed"
                               statusModalOpen={statusModalOpen}
                             />
                           ),

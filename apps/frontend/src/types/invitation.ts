@@ -59,7 +59,7 @@ export interface GetInvitationResponse {
   invitedCount: number;
   readyForReviewCount: number;
   shortlistedCount: number;
-  rejectedCount: number;
+  closedCount: number;
 }
 
 export interface UpdateInvitationPayload {

@@ -92,15 +92,15 @@ const JobCard: React.FC<JobCardProps> = ({
                   </Link>
                 </Tooltip>
 
-                <Tooltip title="Rejected">
+                <Tooltip title="Closed">
                   <Link
-                    href={`/company/job/${item?.job?.uniqueID}/invites?status=rejected`}
+                    href={`/company/job/${item?.job?.uniqueID}/invites?status=closed`}
                     className="rounded-2xl p-4 bg-red-50 text-red-700 border border-white/60 shadow-sm hover:shadow-md transition"
                   >
                     <div className="text-2xl font-bold mb-2">
-                      {item?.rejected_count}
+                      {item?.closed_count}
                     </div>
-                    <p className="text-sm font-semibold">Rejected</p>
+                    <p className="text-sm font-semibold">Closed</p>
                   </Link>
                 </Tooltip>
               </div>

@@ -62,7 +62,7 @@ export interface JobWithInvitationCountProps {
   invited_count: number;
   ready_for_review_count: number;
   shortlisted_count: number;
-  rejected_count: number;
+  closed_count: number;
 }
 
 export interface JobResponse {

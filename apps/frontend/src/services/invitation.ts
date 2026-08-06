@@ -20,7 +20,7 @@ export const invitationApi = baseApi.injectEndpoints({
     }),
     getInvitations: builder.query<
       ApiResponse<GetInvitationResponse>,
-      { job_id: string; status: number }
+      { job_id: string; status: string }
     >({
       query: ({ job_id, status }) =>
         `/invitation?job_id=${job_id}&status=${status}`,

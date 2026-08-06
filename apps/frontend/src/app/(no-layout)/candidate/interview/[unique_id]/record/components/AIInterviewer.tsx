@@ -10,12 +10,15 @@ interface AIInterviewerProps {
   isSpeaking: boolean;
 
   canAnswer: boolean;
+
+  isOutro?: boolean;
 }
 
 const AIInterviewer = ({
   isLoading,
   isSpeaking,
   canAnswer,
+  isOutro = false,
 }: AIInterviewerProps) => {
   return (
     <div className="flex flex-col items-center justify-center rounded-2xl border bg-gray-50 p-6 text-center">
@@ -44,13 +47,17 @@ const AIInterviewer = ({
       {/* Status */}
 
       <p className="mt-1 text-xs text-gray-500">
-        {isLoading
-          ? "Preparing question..."
-          : isSpeaking
-            ? "AI is speaking"
-            : canAnswer
-              ? "Waiting for your answer"
-              : "Preparing..."}
+        {isOutro
+          ? isSpeaking
+            ? "Closing message"
+            : "Wrapping up..."
+          : isLoading
+            ? "Preparing question..."
+            : isSpeaking
+              ? "AI is speaking"
+              : canAnswer
+                ? "Waiting for your answer"
+                : "Preparing..."}
       </p>
 
       {/* Wave */}
