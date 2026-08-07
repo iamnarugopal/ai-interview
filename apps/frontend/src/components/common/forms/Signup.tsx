@@ -2,7 +2,6 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import Image from "next/image";
 import Link from "next/link";
 import { useForm, SubmitHandler, Controller } from "react-hook-form";
 import { toast } from "react-toastify";
@@ -30,7 +29,7 @@ interface FormInputs {
 const Signup = () => {
   const { executeRecaptcha } = useGoogleReCaptcha();
   const { data: phoneCodeList } = useGetCountriesQuery();
-  const [signup, { isLoading, error }] = useSignupMutation();
+  const [signup, { isLoading }] = useSignupMutation();
   const router = useRouter();
   const {
     register,
@@ -70,31 +69,30 @@ const Signup = () => {
       toast.error(errorMessage);
     }
   };
+
   return (
-    <div className="bg-white rounded-lg shadow-2xl p-5 sm:p-8">
-      <div className="mb-10">
-        <Image
-          src="/images/logo.svg"
-          width={280}
-          height={65}
-          alt="Logo"
-          priority
-          className="mx-auto"
-        />
-      </div>
-      <div className="mb-4 text-center font-bold">
-        <h6>Company Signup</h6>
+    <div>
+      <div className="mb-8">
+        <p className="mb-2 text-xs font-semibold tracking-[0.18em] text-primary uppercase">
+          Company
+        </p>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground md:text-[1.75rem]">
+          Create your account
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Start hiring with structured AI interviews.
+        </p>
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)}>
-        <div className="flex flex-col -m-2 sm:flex-wrap sm:flex-row">
-          <div className="w-full p-2">
-            <Label>
-              Organization Name<span className="text-destructive">*</span>
+        <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap">
+          <div className="w-full">
+            <Label className="mb-1.5 block">
+              Organization name<span className="text-destructive">*</span>
             </Label>
             <Input
               type="text"
-              placeholder="Organization Name"
+              placeholder="Organization name"
               {...register("organization_name", {
                 required: "Organization name is required",
               })}
@@ -106,13 +104,13 @@ const Signup = () => {
                 </div>
               )}
           </div>
-          <div className="w-full sm:w-1/2 p-2">
-            <Label>
-              First Name<span className="text-destructive">*</span>
+          <div className="w-full sm:w-[calc(50%-0.5rem)]">
+            <Label className="mb-1.5 block">
+              First name<span className="text-destructive">*</span>
             </Label>
             <Input
               type="text"
-              placeholder="Full Name"
+              placeholder="First name"
               {...register("first_name", {
                 required: "Full name is required",
               })}
@@ -122,13 +120,13 @@ const Signup = () => {
                 <div className="form-error">{errors.first_name.message}</div>
               )}
           </div>
-          <div className="w-full sm:w-1/2 p-2">
-            <Label>
-              Last Name<span className="text-destructive">*</span>
+          <div className="w-full sm:w-[calc(50%-0.5rem)] sm:ml-auto">
+            <Label className="mb-1.5 block">
+              Last name<span className="text-destructive">*</span>
             </Label>
             <Input
               type="text"
-              placeholder="Last Name"
+              placeholder="Last name"
               {...register("last_name", {
                 required: "Last name is required",
               })}
@@ -138,8 +136,8 @@ const Signup = () => {
                 <div className="form-error">{errors.last_name.message}</div>
               )}
           </div>
-          <div className="w-full p-2">
-            <Label>
+          <div className="w-full">
+            <Label className="mb-1.5 block">
               Email<span className="text-destructive">*</span>
             </Label>
             <Input
@@ -153,8 +151,8 @@ const Signup = () => {
               <div className="form-error">{errors.email.message}</div>
             )}
           </div>
-          <div className="w-full sm:w-1/2 p-2">
-            <Label>
+          <div className="w-full sm:w-[calc(50%-0.5rem)]">
+            <Label className="mb-1.5 block">
               Password<span className="text-destructive">*</span>
             </Label>
             <Input
@@ -173,13 +171,13 @@ const Signup = () => {
               <div className="form-error">{errors.password.message}</div>
             )}
           </div>
-          <div className="w-full sm:w-1/2 p-2">
-            <Label>
-              Confirm Password<span className="text-destructive">*</span>
+          <div className="w-full sm:w-[calc(50%-0.5rem)] sm:ml-auto">
+            <Label className="mb-1.5 block">
+              Confirm password<span className="text-destructive">*</span>
             </Label>
             <Input
               type="password"
-              placeholder="Confirm Password"
+              placeholder="Confirm password"
               {...register("confirm_password", {
                 required: "Confirm password is required",
                 minLength: {
@@ -197,9 +195,9 @@ const Signup = () => {
                 </div>
               )}
           </div>
-          <div className="w-full sm:w-1/2 p-2">
-            <Label>
-              Phone Code<span className="text-destructive">*</span>
+          <div className="w-full sm:w-[calc(50%-0.5rem)]">
+            <Label className="mb-1.5 block">
+              Phone code<span className="text-destructive">*</span>
             </Label>
             <Controller
               control={control}
@@ -209,7 +207,7 @@ const Signup = () => {
                 <ReactSelect
                   {...field}
                   options={phoneCodeList}
-                  placeholder="Phone Code"
+                  placeholder="Phone code"
                   instanceId="phone_code"
                   onChange={field.onChange}
                 />
@@ -220,13 +218,13 @@ const Signup = () => {
                 <div className="form-error">{errors.phone_code.message}</div>
               )}
           </div>
-          <div className="w-full sm:w-1/2 p-2">
-            <Label>
-              Phone Number<span className="text-destructive">*</span>
+          <div className="w-full sm:w-[calc(50%-0.5rem)] sm:ml-auto">
+            <Label className="mb-1.5 block">
+              Phone number<span className="text-destructive">*</span>
             </Label>
             <Input
               type="text"
-              placeholder="Phone Number"
+              placeholder="Phone number"
               {...register("phone_number", {
                 required: "Phone number is required",
                 pattern: {
@@ -241,29 +239,27 @@ const Signup = () => {
               )}
           </div>
 
-          <div className="text-center p-2 w-full">
+          <div className="w-full pt-1">
             <Button
               type="submit"
               size="lg"
-              className="w-full sm:w-auto sm:px-20"
+              className="w-full"
               disabled={isLoading}
             >
-              {isLoading ? "Signing up..." : "Signup"}
+              {isLoading ? "Creating account..." : "Create account"}
             </Button>
           </div>
-          <div className="w-full p-2">
-            <div className="relative text-center overflow-hidden">
-              <span className="relative after:content-[''] after:w-96 after:bg-gray-200 after:h-px after:block after:absolute after:right-full after:mr-5 after:top-1/2  before:content-[''] before:w-96 before:bg-gray-200 before:h-px before:block before:absolute before:left-full before:ml-5 before:top-1/2">
-                Or
-              </span>
-            </div>
+          <div className="relative w-full overflow-hidden text-center text-sm text-muted-foreground">
+            <span className="relative after:absolute after:top-1/2 after:right-full after:mr-5 after:block after:h-px after:w-96 after:bg-border after:content-[''] before:absolute before:top-1/2 before:left-full before:ml-5 before:block before:h-px before:w-96 before:bg-border before:content-['']">
+              or
+            </span>
           </div>
-          <div className="w-full p-2 text-center text-sm">
+          <p className="w-full text-center text-sm text-muted-foreground">
             Already have an account?{" "}
-            <Link className="text-primary font-bold" href="/company/login">
-              Login
+            <Link className="font-semibold text-primary hover:underline" href="/company/login">
+              Sign in
             </Link>
-          </div>
+          </p>
         </div>
       </form>
     </div>

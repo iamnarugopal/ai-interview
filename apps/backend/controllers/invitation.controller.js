@@ -3,17 +3,13 @@ export default function invitationController(app) {
     createInvitation: async (req, reply) => {
       const companyId = Number(req.user.id);
 
-      const { job_id, first_name, last_name, email, phone_code, phone_number } =
+      let { job_id, first_name, last_name, email, phone_code, phone_number } =
         req.body;
 
       const missingFields = [];
 
       if (!job_id) missingFields.push("Job");
-      if (!first_name?.trim()) missingFields.push("First Name");
-      if (!last_name?.trim()) missingFields.push("Last Name");
       if (!email?.trim()) missingFields.push("Email");
-      if (!phone_code) missingFields.push("Phone Code");
-      if (!phone_number?.trim()) missingFields.push("Phone Number");
 
       if (missingFields.length) {
         return reply.code(400).send({
@@ -24,11 +20,39 @@ export default function invitationController(app) {
         });
       }
 
+      const normalizedEmail = email.trim().toLowerCase();
+
+      // If candidate account exists, force invite details from account
+      const lookup =
+        await app.invitationService.lookupCandidateByEmail(normalizedEmail);
+
+      if (lookup.exists && lookup.candidate) {
+        first_name = lookup.candidate.first_name;
+        last_name = lookup.candidate.last_name;
+        phone_code = lookup.candidate.phone_code;
+        phone_number = lookup.candidate.phone_number;
+      }
+
+      const detailMissing = [];
+      if (!first_name?.trim()) detailMissing.push("First Name");
+      if (!last_name?.trim()) detailMissing.push("Last Name");
+      if (!phone_code) detailMissing.push("Phone Code");
+      if (!phone_number?.trim()) detailMissing.push("Phone Number");
+
+      if (detailMissing.length) {
+        return reply.code(400).send({
+          success: false,
+          message: `${detailMissing.join(", ")} ${
+            detailMissing.length > 1 ? "are" : "is"
+          } required`,
+        });
+      }
+
       await app.invitationService.createInvitation(companyId, {
         job_id: Number(job_id),
         first_name: first_name.trim(),
         last_name: last_name.trim(),
-        email: email.trim().toLowerCase(),
+        email: normalizedEmail,
         phone_code,
         phone_number: phone_number.trim(),
       });
@@ -36,6 +60,16 @@ export default function invitationController(app) {
       return reply.code(201).send({
         success: true,
         message: "Invitation sent successfully!",
+        data: {
+          candidate_exists: lookup.exists,
+        },
+      });
+    },
+    lookupCandidateByEmail: async (req, reply) => {
+      const { email } = req.query;
+      const data = await app.invitationService.lookupCandidateByEmail(email);
+      return reply.send({
+        data,
       });
     },
     getInvitations: async (req, reply) => {
@@ -48,6 +82,17 @@ export default function invitationController(app) {
       );
       return reply.send({
         data: jobs,
+      });
+    },
+    getCompanyCandidates: async (req, reply) => {
+      const companyId = req.user.id;
+      const { status } = req.query;
+      const data = await app.invitationService.getCompanyCandidates(
+        companyId,
+        status,
+      );
+      return reply.send({
+        data,
       });
     },
     deleteInvitation: async (req, reply) => {
@@ -69,17 +114,17 @@ export default function invitationController(app) {
       });
 
       const message = {
-        1: "Candidate invited successfully",
-        2: "Candidate evaluate successfully",
-        3: "Candidate shortlisted successfully",
-        4: "Candidate discarded successfully",
+        3: "Candidate moved to review successfully",
+        4: "Candidate shortlisted successfully",
+        5: "Candidate rejected successfully",
+        7: "Invitation cancelled successfully",
       };
 
       return reply.send({
         data: {
           status,
         },
-        message: message[status],
+        message: message[status] || "Status updated successfully",
       });
     },
     saveReview: async (req, reply) => {

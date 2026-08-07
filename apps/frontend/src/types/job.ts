@@ -1,32 +1,19 @@
 import { Company } from "./company";
 import { ThemeProps } from "./theme";
-import { VideoProps } from "./video";
-
-export type VideoModalType = "intro" | "question";
-
-export interface Tag {
-  id?: number;
-  job_id: number;
-  tag: string;
-  created_at: string;
-  updated_at: string;
-}
 
 export interface Question {
   id: number;
   job_id: number;
   question: string;
-  video_library_id: number;
   question_explanation: string;
   sort: number;
   created_at: string;
   updated_at: string;
-  video: VideoProps;
 }
 
 export interface JobProps {
   id: number;
-  uniqueID: string;
+  unique_id: string;
   slug: string;
   company_id: number;
   title: string;
@@ -35,15 +22,8 @@ export interface JobProps {
   updated_at: string;
   is_active: number;
   deleted_at: string | null;
-  candidate_thinking_time: string;
-  candidate_max_ans_time: string;
   theme_id: number | null;
-  question_retakes: number | string;
-  intro_video_library_id: number;
-  farewell_video_library_id: string | null;
-  job_tags: Tag[];
   job_questions: Question[];
-  intro_video: VideoProps;
   theme: ThemeProps;
   company: Company;
   employment_type: string;
@@ -54,7 +34,7 @@ export interface JobProps {
   openings: number;
 }
 
-export type CreateJobResponse = Pick<JobProps, "uniqueID" | "slug" | "title">;
+export type CreateJobResponse = Pick<JobProps, "unique_id" | "slug" | "title">;
 export type CreateJobPayload = Pick<JobProps, "title">;
 
 export interface JobWithInvitationCountProps {
@@ -71,15 +51,8 @@ export interface JobResponse {
   inactiveJobsCount: number;
 }
 
-type TagPayload = Omit<Pick<Tag, "id" | "tag">, "id"> & {
-  id?: number;
-};
-
 type QuestionPayload = Omit<
-  Pick<
-    Question,
-    "id" | "video_library_id" | "question" | "question_explanation" | "sort"
-  >,
+  Pick<Question, "id" | "question" | "question_explanation" | "sort">,
   "id"
 > & {
   id?: number;
@@ -89,10 +62,7 @@ export type UploadJobPayload = Pick<
   JobProps,
   | "title"
   | "description"
-  | "candidate_thinking_time"
-  | "candidate_max_ans_time"
   | "theme_id"
-  | "question_retakes"
   | "employment_type"
   | "experience_min"
   | "experience_max"
@@ -100,12 +70,11 @@ export type UploadJobPayload = Pick<
   | "location"
   | "work_mode"
 > & {
-  tags: TagPayload[];
+  questions?: QuestionPayload[];
 };
 
 export interface JobFormQuestionInputs {
   id?: number;
-  video_library_id: string;
   question: string;
   question_explanation: string;
   sort: string;
@@ -113,15 +82,8 @@ export interface JobFormQuestionInputs {
 
 export interface JobFormInputs {
   title: string;
-  tags: {
-    id?: number;
-    tag: string;
-  }[];
   description: string;
-  candidate_thinking_time: string;
-  candidate_max_ans_time: string;
   theme_id: string;
-  question_retakes: string;
   employment_type: string;
   work_mode: string;
   experience_min: number;

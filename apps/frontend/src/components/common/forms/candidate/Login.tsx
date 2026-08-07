@@ -3,7 +3,6 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useForm, SubmitHandler, Controller } from "react-hook-form";
@@ -18,33 +17,6 @@ interface FormInputs {
   password: string;
   isRemember?: boolean;
   captcha: string;
-}
-
-function LiveTimecode() {
-  const [seconds, setSeconds] = useState(0);
-  useEffect(() => {
-    const id = setInterval(() => setSeconds((s) => s + 1), 1000);
-    return () => clearInterval(id);
-  }, []);
-  const mm = String(Math.floor(seconds / 60)).padStart(2, "0");
-  const ss = String(seconds % 60).padStart(2, "0");
-  return (
-    <span className="font-mono text-xs tracking-widest text-white/50">
-      00:{mm}:{ss}
-    </span>
-  );
-}
-
-function FocusFrame({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="relative">
-      <span className="pointer-events-none absolute -top-1 -left-1 h-3 w-3 border-t-2 border-l-2 border-[#E8432E] opacity-0 transition-opacity duration-150 peer-focus-within:opacity-100" />
-      <span className="pointer-events-none absolute -top-1 -right-1 h-3 w-3 border-t-2 border-r-2 border-[#E8432E] opacity-0 transition-opacity duration-150 peer-focus-within:opacity-100" />
-      <span className="pointer-events-none absolute -bottom-1 -left-1 h-3 w-3 border-b-2 border-l-2 border-[#E8432E] opacity-0 transition-opacity duration-150 peer-focus-within:opacity-100" />
-      <span className="pointer-events-none absolute -bottom-1 -right-1 h-3 w-3 border-b-2 border-r-2 border-[#E8432E] opacity-0 transition-opacity duration-150 peer-focus-within:opacity-100" />
-      <div className="peer">{children}</div>
-    </div>
-  );
 }
 
 const CandidateLogin = () => {
@@ -63,7 +35,7 @@ const CandidateLogin = () => {
       isRemember: false,
     },
   });
-  const [resendVerification, { isLoading: isResendLoading, error }] =
+  const [resendVerification, { isLoading: isResendLoading }] =
     useCandidateResendVerificationMutation();
   const [isLoading, setIsLoading] = useState(false);
   const [isEmailVerifyPending, setIsEmailVerifyPending] =
@@ -133,36 +105,29 @@ const CandidateLogin = () => {
   }, [searchParams, pathname, router]);
 
   return (
-    <div className="w-full max-w-sm">
-      <div className="mb-8 lg:hidden">
-        <Image
-          src="/images/logo.svg"
-          width={160}
-          height={38}
-          alt="Candenix"
-          priority
-        />
-      </div>
-
+    <div>
       <div className="mb-8">
-        <span className="text-xs tracking-[0.2em] text-primary">
-          CANDIDATE PORTAL
-        </span>
-        <h2 className="font-display text-2xl text-[#0B0C0E] mt-1 uppercase">
-          Welcome Back
-        </h2>
+        <p className="mb-2 text-xs font-semibold tracking-[0.18em] text-primary uppercase">
+          Candidate
+        </p>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground md:text-[1.75rem]">
+          Welcome back
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Sign in to view invitations and complete interviews.
+        </p>
       </div>
 
       {isEmailVerifyPending && (
-        <div className="border border-amber-300 bg-amber-50 p-4 mb-6">
-          <p className="text-xs text-amber-900 mb-2">
+        <div className="mb-6 rounded-md border border-amber-300/60 bg-amber-50 p-4">
+          <p className="mb-2 text-xs text-amber-950">
             To access your account you need to verify your email address:
           </p>
           <Button
             type="button"
             variant="outline"
             size="sm"
-            className="border-amber-400 text-amber-900 hover:bg-amber-100"
+            className="border-amber-400 text-amber-950 hover:bg-amber-100"
             onClick={handleResendVerificationEmail}
             disabled={isResendLoading}
           >
@@ -172,50 +137,36 @@ const CandidateLogin = () => {
       )}
 
       <form onSubmit={handleSubmit(onSubmit)}>
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-5">
           <div>
-            <Label className="font-mono text-[11px] tracking-widest text-[#6B6D70] mb-1.5 block uppercase">
-              EMAIL
-            </Label>
-            <FocusFrame>
-              <Input
-                type="email"
-                placeholder="you@example.com"
-                className="border-0 border-b-2 border-[#E8E6E1] rounded-none px-0 focus-visible:ring-0 focus-visible:border-[#0B0C0E] bg-transparent"
-                {...register("email", {
-                  required: "Email is required",
-                })}
-              />
-            </FocusFrame>
+            <Label className="mb-1.5 block">Email</Label>
+            <Input
+              type="email"
+              placeholder="you@example.com"
+              {...register("email", {
+                required: "Email is required",
+              })}
+            />
             {errors.email && typeof errors.email.message === "string" && (
-              <div className="form-error text-xs text-[#E8432E] mt-1.5">
-                {errors.email.message}
-              </div>
+              <div className="form-error">{errors.email.message}</div>
             )}
           </div>
 
           <div>
-            <Label className="font-mono text-[11px] tracking-widest text-[#6B6D70] mb-1.5 block uppercase">
-              PASSWORD
-            </Label>
-            <FocusFrame>
-              <Input
-                type="password"
-                placeholder="••••••••"
-                className="border-0 border-b-2 border-[#E8E6E1] rounded-none px-0 focus-visible:ring-0 focus-visible:border-[#0B0C0E] bg-transparent"
-                {...register("password", {
-                  required: "Password is required",
-                })}
-              />
-            </FocusFrame>
+            <Label className="mb-1.5 block">Password</Label>
+            <Input
+              type="password"
+              placeholder="Password"
+              {...register("password", {
+                required: "Password is required",
+              })}
+            />
             {errors.password && typeof errors.password.message === "string" && (
-              <div className="form-error text-xs text-[#E8432E] mt-1.5">
-                {errors.password.message}
-              </div>
+              <div className="form-error">{errors.password.message}</div>
             )}
           </div>
 
-          <div className="flex justify-between items-center">
+          <div className="flex items-center justify-between gap-3">
             <div className="flex items-center space-x-2">
               <Controller
                 control={control}
@@ -225,53 +176,43 @@ const CandidateLogin = () => {
                     checked={field.value}
                     onCheckedChange={field.onChange}
                     id="rememberme"
-                    className="rounded-none "
                   />
                 )}
               />
               <label
                 htmlFor="rememberme"
-                className="text-sm text-[#6B6D70] font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                className="text-sm leading-none font-medium text-muted-foreground peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
               >
-                Remember Me
+                Remember me
               </label>
             </div>
-            <div>
-              <Link
-                className="text-sm text-primary"
-                href="/candidate/forgot-password"
-              >
-                Forgot Password?
-              </Link>
-            </div>
-          </div>
-
-          <div className="text-center">
-            <Button
-              type="submit"
-              size="lg"
-              disabled={isLoading}
-              className="w-full rounded-none text-xs tracking-widest uppercase"
+            <Link
+              className="text-sm font-medium text-primary hover:underline"
+              href="/candidate/forgot-password"
             >
-              {isLoading ? "SIGNING IN…" : "LOGIN"}
-            </Button>
+              Forgot password?
+            </Link>
           </div>
 
-          <div className="relative text-center overflow-hidden">
-            <span className="relative font-mono text-[11px] tracking-widest text-[#6B6D70] after:content-[''] after:w-96 after:bg-[#E8E6E1] after:h-px after:block after:absolute after:right-full after:mr-5 after:top-1/2 before:content-[''] before:w-96 before:bg-[#E8E6E1] before:h-px before:block before:absolute before:left-full before:ml-5 before:top-1/2">
-              OR
+          <Button type="submit" size="lg" className="w-full" disabled={isLoading}>
+            {isLoading ? "Signing in..." : "Sign in"}
+          </Button>
+
+          <div className="relative overflow-hidden text-center text-sm text-muted-foreground">
+            <span className="relative after:absolute after:top-1/2 after:right-full after:mr-5 after:block after:h-px after:w-96 after:bg-border after:content-[''] before:absolute before:top-1/2 before:left-full before:ml-5 before:block before:h-px before:w-96 before:bg-border before:content-['']">
+              or
             </span>
           </div>
 
-          <div className="text-center text-sm text-[#6B6D70]">
-            Don't have an account?{" "}
+          <p className="text-center text-sm text-muted-foreground">
+            Don&apos;t have an account?{" "}
             <Link
-              className="text-primary font-semibold underline decoration-primary underline-offset-4"
+              className="font-semibold text-primary hover:underline"
               href="/candidate/signup"
             >
-              Signup
+              Sign up
             </Link>
-          </div>
+          </p>
         </div>
       </form>
     </div>

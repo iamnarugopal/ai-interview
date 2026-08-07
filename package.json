@@ -24,11 +24,6 @@
     }
   },
   "workspaces": [
-    "apps/*",
-    "packages/*"
-  ],
-  "dependencies": {
-    "@google/genai": "^2.13.0",
-    "@videojs/react": "^10.0.0-beta.25"
-  }
+    "apps/*"
+  ]
 }

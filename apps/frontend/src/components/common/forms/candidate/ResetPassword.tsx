@@ -2,7 +2,6 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import Image from "next/image";
 import { useForm, SubmitHandler } from "react-hook-form";
 import { toast } from "react-toastify";
 import { useCandidateResetPasswordMutation } from "@/services/candidate";
@@ -26,7 +25,7 @@ const ResetPassword = ({ token }: Props) => {
     formState: { errors },
   } = useForm<FormInputs>();
   const router = useRouter();
-  const [resetPassword, { isLoading, error }] = useCandidateResetPasswordMutation();
+  const [resetPassword, { isLoading }] = useCandidateResetPasswordMutation();
   const onSubmit: SubmitHandler<FormInputs> = async (data) => {
     try {
       if (data?.password !== data?.confirm_password) {
@@ -53,36 +52,26 @@ const ResetPassword = ({ token }: Props) => {
   };
 
   return (
-    <div className="w-full max-w-sm">
-      <div className="mb-8 lg:hidden">
-        <Image
-          src="/images/logo.svg"
-          width={160}
-          height={38}
-          alt="Candenix"
-          priority
-        />
-      </div>
-
+    <div>
       <div className="mb-8">
-        <span className="text-xs tracking-[0.2em] text-primary">
-          SECURE RESET
-        </span>
-        <h2 className="font-display text-2xl text-[#0B0C0E] mt-1 uppercase">
-          Create a New Password
-        </h2>
+        <p className="mb-2 text-xs font-semibold tracking-[0.18em] text-primary uppercase">
+          Candidate
+        </p>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground md:text-[1.75rem]">
+          Reset password
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Choose a new password for your account.
+        </p>
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)}>
         <div className="flex flex-col gap-5">
           <div>
-            <Label className="font-mono text-[11px] tracking-widest text-[#6B6D70] mb-1.5 block uppercase">
-              Password
-            </Label>
+            <Label className="mb-1.5 block">Password</Label>
             <Input
               type="password"
               placeholder="Password"
-              className="border-0 border-b-2 border-[#E8E6E1] rounded-none px-0 focus-visible:ring-0 focus-visible:border-[#0B0C0E] bg-transparent"
               {...register("password", {
                 required: "Password is required",
                 minLength: {
@@ -96,13 +85,10 @@ const ResetPassword = ({ token }: Props) => {
             )}
           </div>
           <div>
-            <Label className="font-mono text-[11px] tracking-widest text-[#6B6D70] mb-1.5 block uppercase">
-              Confirm Password
-            </Label>
+            <Label className="mb-1.5 block">Confirm password</Label>
             <Input
               type="password"
-              placeholder="Confirm Password"
-              className="border-0 border-b-2 border-[#E8E6E1] rounded-none px-0 focus-visible:ring-0 focus-visible:border-[#0B0C0E] bg-transparent"
+              placeholder="Confirm password"
               {...register("confirm_password", {
                 required: "Confirm Password is required",
                 minLength: {
@@ -120,16 +106,9 @@ const ResetPassword = ({ token }: Props) => {
                 </div>
               )}
           </div>
-          <div className="text-center">
-            <Button
-              type="submit"
-              size="lg"
-              className="w-full rounded-none text-xs tracking-widest uppercase"
-              disabled={isLoading}
-            >
-              {isLoading ? "Submitting..." : "Submit"}
-            </Button>
-          </div>
+          <Button type="submit" size="lg" className="w-full" disabled={isLoading}>
+            {isLoading ? "Saving..." : "Update password"}
+          </Button>
         </div>
       </form>
     </div>

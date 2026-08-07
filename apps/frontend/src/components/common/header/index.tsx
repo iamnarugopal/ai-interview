@@ -11,21 +11,21 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "react-toastify";
-import NavigationButton from "@/components/elements/NavigationButton";
 import { MdOutlineColorLens } from "react-icons/md";
 import { signOut, useSession } from "next-auth/react";
 import HeaderShimmer from "./HeaderShimmer";
 import SessionExpiredHeader from "./SessionExpiredHeader";
-import { BsBriefcase, BsCameraVideo } from "react-icons/bs";
+import { BsBriefcase, BsPeople } from "react-icons/bs";
 import { FiEdit3 } from "react-icons/fi";
 import { LucideKeyRound } from "lucide-react";
 import { PiSignOut } from "react-icons/pi";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
+import Link from "next/link";
 
 const navItems = [
   { href: "/company/jobs", label: "Jobs" },
-  { href: "/company/videos", label: "Video Library" },
+  { href: "/company/candidates", label: "Candidates" },
   { href: "/company/settings/theme", label: "Manage Theme" },
 ];
 
@@ -51,10 +51,9 @@ const Header = () => {
       <div className="container">
         <div className="flex items-center justify-between md:gap-16">
           <div className="shrink-0 py-3 lg:py-4">
-            <NavigationButton
+            <Link
               href="/company/dashboard"
-              className="relative block h-10 w-40 p-0 hover:bg-transparent lg:h-12 lg:w-52"
-              variant="ghost"
+              className="relative block h-10 w-40 lg:h-12 lg:w-52"
             >
               <Image
                 src="/images/logo-white.svg"
@@ -63,7 +62,7 @@ const Header = () => {
                 priority
                 className="object-contain object-left"
               />
-            </NavigationButton>
+            </Link>
           </div>
 
           <div className="shrink-0 py-2 lg:py-4">
@@ -72,16 +71,18 @@ const Header = () => {
                 const isActive = pathname.startsWith(item.href);
                 return (
                   <li key={item.href} className="hidden lg:block">
-                    <NavigationButton
-                      href={item.href}
+                    <Button
+                      asChild
                       variant="ghost"
                       className={cn(
                         "h-9 rounded-md px-3 text-sm font-medium tracking-wide transition-colors hover:bg-white/5 hover:text-slate-100",
-                        isActive ? "bg-white/5 text-slate-100" : "text-slate-400",
+                        isActive
+                          ? "bg-white/5 text-slate-100"
+                          : "text-slate-400",
                       )}
                     >
-                      {item.label}
-                    </NavigationButton>
+                      <Link href={item.href}>{item.label}</Link>
+                    </Button>
                   </li>
                 );
               })}
@@ -123,76 +124,49 @@ const Header = () => {
                         className="cursor-pointer px-3 py-2 focus:bg-white/5 focus:text-slate-100 lg:hidden"
                         asChild
                       >
-                        <NavigationButton
-                          className="w-full justify-start text-slate-300 hover:bg-transparent hover:text-slate-100"
-                          variant="ghost"
-                          href="/company/jobs"
-                        >
+                        <Link href="/company/jobs">
                           <BsBriefcase /> Jobs
-                        </NavigationButton>
+                        </Link>
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         className="cursor-pointer px-3 py-2 focus:bg-white/5 focus:text-slate-100 lg:hidden"
                         asChild
                       >
-                        <NavigationButton
-                          className="w-full justify-start text-slate-300 hover:bg-transparent hover:text-slate-100"
-                          variant="ghost"
-                          href="/company/videos"
-                        >
-                          <BsCameraVideo /> Video Library
-                        </NavigationButton>
+                        <Link href="/company/candidates">
+                          <BsPeople /> Candidates
+                        </Link>
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         className="cursor-pointer px-3 py-2 focus:bg-white/5 focus:text-slate-100 lg:hidden"
                         asChild
                       >
-                        <NavigationButton
-                          className="w-full justify-start text-slate-300 hover:bg-transparent hover:text-slate-100"
-                          variant="ghost"
-                          href="/company/settings/theme"
-                        >
+                        <Link href="/company/settings/theme">
                           <MdOutlineColorLens /> Manage Theme
-                        </NavigationButton>
+                        </Link>
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         className="cursor-pointer px-3 py-2 focus:bg-white/5 focus:text-slate-100"
                         asChild
                       >
-                        <NavigationButton
-                          className="w-full justify-start text-slate-300 hover:bg-transparent hover:text-slate-100"
-                          variant="ghost"
-                          href="/company/settings/profile"
-                        >
+                        <Link href="/company/settings/profile">
                           <FiEdit3 /> Edit Profile
-                        </NavigationButton>
+                        </Link>
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         className="cursor-pointer px-3 py-2 focus:bg-white/5 focus:text-slate-100"
                         asChild
                       >
-                        <NavigationButton
-                          className="w-full justify-start text-slate-300 hover:bg-transparent hover:text-slate-100"
-                          variant="ghost"
-                          href="/company/settings/password"
-                        >
+                        <Link href="/company/settings/password">
                           <LucideKeyRound /> Change Password
-                        </NavigationButton>
+                        </Link>
                       </DropdownMenuItem>
                       <DropdownMenuSeparator className="bg-white/10" />
                       <DropdownMenuItem
-                        className="cursor-pointer focus:bg-white/5 focus:text-slate-100"
-                        asChild
+                        className="cursor-pointer px-3 py-2 focus:bg-white/5 focus:text-slate-100"
+                        onClick={logout}
                       >
-                        <NavigationButton
-                          className="w-full justify-start px-3 py-2 text-slate-300 hover:bg-transparent hover:text-slate-100"
-                          variant="ghost"
-                          type="button"
-                          onClick={logout}
-                        >
-                          <PiSignOut />
-                          Logout
-                        </NavigationButton>
+                        <PiSignOut />
+                        Logout
                       </DropdownMenuItem>
                     </DropdownMenuGroup>
                   </DropdownMenuContent>

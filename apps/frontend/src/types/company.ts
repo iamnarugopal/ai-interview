@@ -21,6 +21,6 @@ export type UpdateProfilePayload = Partial<
 
 export interface DashboardDataResponse {
   jobs_count: number;
-  videos_count: number;
   themes_count: number;
+  candidates_count: number;
 }

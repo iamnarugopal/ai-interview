@@ -10,11 +10,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "react-toastify";
-import NavigationButton from "@/components/elements/NavigationButton";
 import { signOut, useSession } from "next-auth/react";
 import HeaderShimmer from "./HeaderShimmer";
 import SessionExpiredHeader from "./SessionExpiredHeader";
 import { PiSignOut } from "react-icons/pi";
+import Link from "next/link";
 
 const CandidateHeader = () => {
   const { data: session, status } = useSession();
@@ -36,10 +36,9 @@ const CandidateHeader = () => {
       <div className="container">
         <div className="flex items-center justify-between md:gap-16">
           <div className="shrink-0 py-3 lg:py-4">
-            <NavigationButton
+            <Link
               href="/candidate/dashboard"
-              className="relative block h-10 w-40 p-0 hover:bg-transparent lg:h-12 lg:w-52"
-              variant="ghost"
+              className="relative block h-10 w-40 lg:h-12 lg:w-52"
             >
               <Image
                 src="/images/logo-white.svg"
@@ -48,7 +47,7 @@ const CandidateHeader = () => {
                 priority
                 className="object-contain object-left"
               />
-            </NavigationButton>
+            </Link>
           </div>
 
           <div className="shrink-0 py-2 lg:py-4">
@@ -85,18 +84,11 @@ const CandidateHeader = () => {
                     </DropdownMenuLabel>
                     <DropdownMenuGroup>
                       <DropdownMenuItem
-                        className="cursor-pointer focus:bg-white/5 focus:text-slate-100"
-                        asChild
+                        className="cursor-pointer px-3 py-2 focus:bg-white/5 focus:text-slate-100"
+                        onClick={logout}
                       >
-                        <NavigationButton
-                          className="w-full justify-start px-3 py-2 text-slate-300 hover:bg-transparent hover:text-slate-100"
-                          variant="ghost"
-                          type="button"
-                          onClick={logout}
-                        >
-                          <PiSignOut />
-                          Logout
-                        </NavigationButton>
+                        <PiSignOut />
+                        Logout
                       </DropdownMenuItem>
                     </DropdownMenuGroup>
                   </DropdownMenuContent>

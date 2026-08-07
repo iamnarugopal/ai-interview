@@ -329,26 +329,30 @@ export default function authService(app) {
     },
     getDashboardData: async (companyId) => {
       try {
-        const [[jobsResult], [videosResult], [themesResult]] =
+        const [[jobsResult], [themesResult], [candidatesResult]] =
           await Promise.all([
             app.mysql.query(
-              "SELECT COUNT(*) AS count FROM jobs WHERE company_id = ?",
-              [companyId],
-            ),
-            app.mysql.query(
-              "SELECT COUNT(*) AS count FROM videos WHERE company_id = ?",
+              "SELECT COUNT(*) AS count FROM jobs WHERE company_id = ? AND deleted_at IS NULL",
               [companyId],
             ),
             app.mysql.query(
               "SELECT COUNT(*) AS count FROM themes WHERE company_id = ?",
               [companyId],
             ),
+            app.mysql.query(
+              `SELECT COUNT(*) AS count
+               FROM invitations i
+               JOIN jobs j ON i.job_id = j.id
+               WHERE i.company_id = ?
+                 AND j.deleted_at IS NULL`,
+              [companyId],
+            ),
           ]);
 
         return {
           jobs_count: jobsResult[0]?.count || 0,
-          videos_count: videosResult[0]?.count || 0,
           themes_count: themesResult[0]?.count || 0,
+          candidates_count: candidatesResult[0]?.count || 0,
         };
       } catch (error) {
         console.error("Dashboard data fetch error:", error);

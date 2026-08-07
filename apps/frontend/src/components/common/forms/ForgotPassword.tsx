@@ -2,7 +2,6 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import Image from "next/image";
 import Link from "next/link";
 import { useForm, SubmitHandler } from "react-hook-form";
 import { toast } from "react-toastify";
@@ -19,7 +18,7 @@ const ForgotPassword = () => {
     reset,
     formState: { errors },
   } = useForm<FormInputs>();
-  const [forgotPassword, { isLoading, error }] = useForgotPasswordMutation();
+  const [forgotPassword, { isLoading }] = useForgotPasswordMutation();
 
   const onSubmit: SubmitHandler<FormInputs> = async (data) => {
     try {
@@ -39,29 +38,26 @@ const ForgotPassword = () => {
   };
 
   return (
-    <div className="bg-white rounded-lg shadow-2xl p-5 sm:p-10">
-      <div className="mb-10">
-        <Image
-          src="/images/logo.svg"
-          width={280}
-          height={65}
-          alt="Logo"
-          priority
-          className="mx-auto"
-        />
-      </div>
-
-      <div className="mb-4 text-center font-bold">
-        <h6>Forgot Password?</h6>
+    <div>
+      <div className="mb-8">
+        <p className="mb-2 text-xs font-semibold tracking-[0.18em] text-primary uppercase">
+          Company
+        </p>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground md:text-[1.75rem]">
+          Forgot password?
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Enter your email and we&apos;ll send a reset link.
+        </p>
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)}>
         <div className="flex flex-col gap-5">
           <div>
-            <Label>Email</Label>
+            <Label className="mb-1.5 block">Email</Label>
             <Input
               type="email"
-              placeholder="Email"
+              placeholder="you@company.com"
               {...register("email", {
                 required: "Email is required",
               })}
@@ -70,27 +66,20 @@ const ForgotPassword = () => {
               <div className="form-error">{errors.email.message}</div>
             )}
           </div>
-          <div className="text-center">
-            <Button
-              type="submit"
-              size="lg"
-              className="w-full"
-              disabled={isLoading}
-            >
-              {isLoading ? "Sending..." : "Send Reset Link"}
-            </Button>
-          </div>
-          <div className="relative text-center overflow-hidden">
-            <span className="relative after:content-[''] after:w-96 after:bg-gray-200 after:h-px after:block after:absolute after:right-full after:mr-5 after:top-1/2  before:content-[''] before:w-96 before:bg-gray-200 before:h-[1px] before:block before:absolute before:left-full before:ml-5 before:top-1/2">
-              Or
+          <Button type="submit" size="lg" className="w-full" disabled={isLoading}>
+            {isLoading ? "Sending..." : "Send reset link"}
+          </Button>
+          <div className="relative overflow-hidden text-center text-sm text-muted-foreground">
+            <span className="relative after:absolute after:top-1/2 after:right-full after:mr-5 after:block after:h-px after:w-96 after:bg-border after:content-[''] before:absolute before:top-1/2 before:left-full before:ml-5 before:block before:h-px before:w-96 before:bg-border before:content-['']">
+              or
             </span>
           </div>
-          <div className="text-center text-sm">
-            Don't have an account?{" "}
-            <Link className="text-primary font-bold" href="/company/signup">
-              Signup
+          <p className="text-center text-sm text-muted-foreground">
+            Remember your password?{" "}
+            <Link className="font-semibold text-primary hover:underline" href="/company/login">
+              Sign in
             </Link>
-          </div>
+          </p>
         </div>
       </form>
     </div>

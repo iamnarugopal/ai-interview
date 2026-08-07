@@ -1,0 +1,51 @@
+.job-description-editor.tiptap {
+  color: rgb(148 163 184);
+}
+
+.job-description-editor.tiptap h1,
+.job-description-editor.tiptap h2,
+.job-description-editor.tiptap h3,
+.job-description-editor.tiptap h4,
+.job-description-editor.tiptap h5,
+.job-description-editor.tiptap h6 {
+  color: rgb(248 250 252);
+  font-weight: 600;
+}
+
+.job-description-editor.tiptap p,
+.job-description-editor.tiptap li {
+  color: rgb(148 163 184);
+  line-height: 1.7;
+}
+
+.job-description-editor.tiptap strong {
+  color: rgb(226 232 240);
+}
+
+.job-description-editor.tiptap a {
+  color: rgb(203 213 225);
+  text-decoration: underline;
+}
+
+.job-description-editor.tiptap ul,
+.job-description-editor.tiptap ol {
+  padding-left: 1.25rem;
+}
+
+.job-description-editor.tiptap blockquote {
+  border-left-color: rgb(71 85 105);
+  color: rgb(148 163 184);
+}
+
+.job-description-editor.tiptap code {
+  color: rgb(226 232 240);
+  background-color: rgb(255 255 255 / 0.06);
+}
+
+.job-description-editor.tiptap p.is-editor-empty:first-child::before {
+  color: rgb(100 116 139);
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}

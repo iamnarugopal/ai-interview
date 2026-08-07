@@ -54,11 +54,6 @@ import { ThemeProps } from "./theme";
 //   slug: string;
 // }
 
-// export interface JobTag {
-//   id: number;
-//   job_id: number;
-//   tag: string;
-// }
 // export interface JobQuestionProp {
 //   id: number;
 //   job_id: number;
@@ -89,11 +84,8 @@ import { ThemeProps } from "./theme";
 //   updated_at: string;
 //   is_active: number;
 //   deleted_at: string | null;
-//   candidate_thinking_time: null;
-//   candidate_max_ans_time: null;
 //   theme: ThemeProps;
 //   theme_id: null;
-//   question_retakes: null;
 //   posted_by: number;
 //   last_updated_by: number;
 //   intro_video: string | null;
@@ -102,7 +94,6 @@ import { ThemeProps } from "./theme";
 //   human_date: string;
 //   formatted_created_at: string;
 //   formatted_expired_at: string;
-//   job_tags: JobTag[];
 //   job_posted_by: JobPostedByProps;
 //   invites_sent_count?: number;
 //   invites_to_evaluate_count?: number;
@@ -171,20 +162,6 @@ import { ThemeProps } from "./theme";
 //   valueKey?: string;
 // }
 
-// export interface InterviewAttemptedQuestion {
-//   id: number;
-//   job_id: number;
-//   company_id: number;
-//   question_id: number;
-//   question: string;
-//   question_explanation: string;
-//   question_video: string;
-//   answer_video: string;
-//   invite_id: number;
-//   created_at: string;
-//   updated_at: string;
-// }
-
 // export interface InviteReviewProps {
 //   id: number;
 //   invite_id: number;
@@ -218,7 +195,6 @@ import { ThemeProps } from "./theme";
 //       name: string;
 //     };
 //     job: JobProps;
-//     invite_attempts: InterviewAttemptedQuestion[];
 //     is_expired: boolean;
 //     invite_reviews: InviteReviewProps[];
 //     ia_id?: number | null; // MinistryHire Applicant ID
@@ -271,25 +247,6 @@ export interface CommonReducerProps {
   videoDeviceId: string | null;
   audioDeviceId: string | null;
 }
-
-export type FileExtension =
-  | "jpg"
-  | "jpeg"
-  | "png"
-  | "webp"
-  | "pdf"
-  | "doc"
-  | "docx"
-  | "mp4"
-  | "ogg"
-  | "zip"
-  | "rar"
-  | "webm"
-  | "xlsx"
-  | "xls"
-  | "mov"
-  | "avi"
-  | "mkv";
 
 export interface SelectDataProps {
   [key: string]: string | number;

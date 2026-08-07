@@ -92,7 +92,7 @@ const JobsPage = () => {
       if (res && res?.success) {
         reset();
         toast.success(res?.message);
-        router.push(`/company/jobs/${res?.data?.uniqueID}/edit`);
+        router.push(`/company/jobs/${res?.data?.unique_id}/edit`);
         jobCreateModalClose();
       } else {
         const errorMessage =
@@ -107,8 +107,8 @@ const JobsPage = () => {
 
   const changeStatus = async () => {
     try {
-      if (!selectedJob?.job?.uniqueID) return;
-      const res = await updateJobStatus(selectedJob?.job?.uniqueID).unwrap();
+      if (!selectedJob?.job?.unique_id) return;
+      const res = await updateJobStatus(selectedJob?.job?.unique_id).unwrap();
       if (res && res?.success) {
         refetch();
         toast.success(res?.message);
@@ -243,10 +243,10 @@ const JobsPage = () => {
                     jobList?.data?.jobs &&
                     jobList?.data?.jobs?.length > 0 ? (
                       <div className="flex flex-col gap-3">
-                        {jobList?.data?.jobs?.map((item, index) => (
+                        {jobList?.data?.jobs?.map((item) => (
                           <JobCard
                             type="active"
-                            key={index}
+                            key={item?.job?.unique_id}
                             item={item}
                             jobStatusChangeModalOpen={jobStatusChangeModalOpen}
                           />
@@ -261,10 +261,10 @@ const JobsPage = () => {
                     jobList?.data?.jobs &&
                     jobList?.data?.jobs?.length > 0 ? (
                       <div className="flex flex-col gap-3">
-                        {jobList?.data?.jobs?.map((item, index) => (
+                        {jobList?.data?.jobs?.map((item) => (
                           <JobCard
                             type="inactive"
-                            key={index}
+                            key={item?.job?.unique_id}
                             item={item}
                             jobStatusChangeModalOpen={jobStatusChangeModalOpen}
                           />

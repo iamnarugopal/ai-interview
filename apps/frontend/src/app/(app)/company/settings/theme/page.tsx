@@ -404,7 +404,7 @@ const CustomBranding = () => {
                           <div className="w-full h-10 flex gap-3">
                             <div
                               role="button"
-                              className="w-30 h-full border rounded"
+                              className="w-30 h-full border rounded-sm"
                               style={{ backgroundColor: field.value }}
                               onClick={toggleColorPicker}
                             ></div>{" "}

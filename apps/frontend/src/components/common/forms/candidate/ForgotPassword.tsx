@@ -2,7 +2,6 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import Image from "next/image";
 import Link from "next/link";
 import { useForm, SubmitHandler } from "react-hook-form";
 import { toast } from "react-toastify";
@@ -19,7 +18,8 @@ const ForgotPassword = () => {
     reset,
     formState: { errors },
   } = useForm<FormInputs>();
-  const [forgotPassword, { isLoading, error }] = useCandidateForgotPasswordMutation();
+  const [forgotPassword, { isLoading }] =
+    useCandidateForgotPasswordMutation();
 
   const onSubmit: SubmitHandler<FormInputs> = async (data) => {
     try {
@@ -39,36 +39,26 @@ const ForgotPassword = () => {
   };
 
   return (
-    <div className="w-full max-w-sm">
-      <div className="mb-8 lg:hidden">
-        <Image
-          src="/images/logo.svg"
-          width={160}
-          height={38}
-          alt="Candenix"
-          priority
-        />
-      </div>
-
+    <div>
       <div className="mb-8">
-        <span className="text-xs tracking-[0.2em] text-primary">
-          ACCOUNT RECOVERY
-        </span>
-        <h2 className="font-display text-2xl text-[#0B0C0E] mt-1 uppercase">
-          Forgot Your Password?
-        </h2>
+        <p className="mb-2 text-xs font-semibold tracking-[0.18em] text-primary uppercase">
+          Candidate
+        </p>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground md:text-[1.75rem]">
+          Forgot password?
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Enter your email and we&apos;ll send a reset link.
+        </p>
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)}>
         <div className="flex flex-col gap-5">
           <div>
-            <Label className="font-mono text-[11px] tracking-widest text-[#6B6D70] mb-1.5 block uppercase">
-              Email
-            </Label>
+            <Label className="mb-1.5 block">Email</Label>
             <Input
               type="email"
-              placeholder="Email"
-              className="border-0 border-b-2 border-[#E8E6E1] rounded-none px-0 focus-visible:ring-0 focus-visible:border-[#0B0C0E] bg-transparent"
+              placeholder="you@example.com"
               {...register("email", {
                 required: "Email is required",
               })}
@@ -77,31 +67,23 @@ const ForgotPassword = () => {
               <div className="form-error">{errors.email.message}</div>
             )}
           </div>
-          <div className="text-center">
-            <Button
-              type="submit"
-              size="lg"
-              className="w-full rounded-none text-xs tracking-widest uppercase"
-              disabled={isLoading}
-            >
-              {isLoading ? "Sending..." : "Send Reset Link"}
-            </Button>
-          </div>
-          <div className="relative text-center overflow-hidden">
-            <span className="relative font-mono text-[11px] tracking-widest text-[#6B6D70] after:content-[''] after:w-96 after:bg-[#E8E6E1] after:h-px after:block after:absolute after:right-full after:mr-5 after:top-1/2 before:content-[''] before:w-96 before:bg-[#E8E6E1] before:h-px before:block before:absolute before:left-full before:ml-5 before:top-1/2">
-              OR
+          <Button type="submit" size="lg" className="w-full" disabled={isLoading}>
+            {isLoading ? "Sending..." : "Send reset link"}
+          </Button>
+          <div className="relative overflow-hidden text-center text-sm text-muted-foreground">
+            <span className="relative after:absolute after:top-1/2 after:right-full after:mr-5 after:block after:h-px after:w-96 after:bg-border after:content-[''] before:absolute before:top-1/2 before:left-full before:ml-5 before:block before:h-px before:w-96 before:bg-border before:content-['']">
+              or
             </span>
           </div>
-
-          <div className="text-center text-sm text-[#6B6D70]">
-            Don't have an account?{" "}
+          <p className="text-center text-sm text-muted-foreground">
+            Remember your password?{" "}
             <Link
-              className="text-primary font-semibold underline decoration-primary underline-offset-4"
-              href="/candidate/signup"
+              className="font-semibold text-primary hover:underline"
+              href="/candidate/login"
             >
-              Signup
+              Sign in
             </Link>
-          </div>
+          </p>
         </div>
       </form>
     </div>

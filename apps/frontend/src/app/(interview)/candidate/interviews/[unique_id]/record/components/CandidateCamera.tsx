@@ -41,7 +41,7 @@ const CandidateCamera = ({
         />
 
         {isRecording && (
-          <div className="absolute top-3 left-3 flex items-center gap-2 rounded-full border border-white/15 bg-black/70 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-sm">
+          <div className="absolute top-3 left-3 flex items-center gap-2 rounded-full border border-white/15 bg-black/70 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-xs">
             <span className="size-2 animate-pulse rounded-full bg-destructive" />
             REC
           </div>

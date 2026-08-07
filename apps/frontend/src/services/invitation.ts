@@ -1,8 +1,9 @@
 import {
   CreateInvitationPayload,
   GetAttemptDetailResponse,
+  GetCompanyCandidatesResponse,
   GetInvitationResponse,
-  Invitation,
+  LookupCandidateResponse,
   UpdateInvitationPayload,
   UpdateInvitationStatusResponse,
 } from "@/types/invitation";
@@ -17,6 +18,16 @@ export const invitationApi = baseApi.injectEndpoints({
         method: "POST",
         body: data,
       }),
+      invalidatesTags: [{ type: "Invitations", id: "LIST" }],
+    }),
+    lookupCandidateByEmail: builder.query<
+      ApiResponse<LookupCandidateResponse>,
+      string
+    >({
+      query: (email) =>
+        `/invitation/lookup-candidate?email=${encodeURIComponent(
+          email.trim().toLowerCase(),
+        )}`,
     }),
     getInvitations: builder.query<
       ApiResponse<GetInvitationResponse>,
@@ -35,11 +46,33 @@ export const invitationApi = baseApi.injectEndpoints({
             ]
           : [{ type: "Invitations" as const, id: "LIST" }],
     }),
+    getCompanyCandidates: builder.query<
+      ApiResponse<GetCompanyCandidatesResponse>,
+      { status?: string } | void
+    >({
+      query: (params) => {
+        const status = params && "status" in params ? params.status : undefined;
+        return status
+          ? `/invitation/candidates?status=${status}`
+          : `/invitation/candidates`;
+      },
+      providesTags: (result) =>
+        result?.data?.invitations
+          ? [
+              ...result.data.invitations.map(({ id }) => ({
+                type: "Invitations" as const,
+                id,
+              })),
+              { type: "Invitations" as const, id: "LIST" },
+            ]
+          : [{ type: "Invitations" as const, id: "LIST" }],
+    }),
     deleteInitation: builder.mutation<ApiResponse, number>({
       query: (id) => ({
         url: `/invitation/${id}`,
         method: "DELETE",
       }),
+      invalidatesTags: [{ type: "Invitations", id: "LIST" }],
     }),
     updateInitationStatus: builder.mutation<
       ApiResponse<UpdateInvitationStatusResponse>,
@@ -54,10 +87,16 @@ export const invitationApi = baseApi.injectEndpoints({
     }),
     getAttemptDetail: builder.query<
       ApiResponse<GetAttemptDetailResponse>,
-      { job_unique_id: number; invite_unique_id: number }
+      { job_unique_id: string; invite_unique_id: string }
     >({
       query: ({ job_unique_id, invite_unique_id }) =>
         `/invitation/attempt-detail/${job_unique_id}/${invite_unique_id}`,
+      providesTags: (_result, _error, arg) => [
+        {
+          type: "Invitations",
+          id: `attempt-${arg.job_unique_id}-${arg.invite_unique_id}`,
+        },
+      ],
     }),
     saveReview: builder.mutation<
       ApiResponse,
@@ -104,7 +143,10 @@ export const invitationApi = baseApi.injectEndpoints({
 
 export const {
   useCreateInvitationMutation,
+  useLookupCandidateByEmailQuery,
+  useLazyLookupCandidateByEmailQuery,
   useGetInvitationsQuery,
+  useGetCompanyCandidatesQuery,
   useDeleteInitationMutation,
   useUpdateInitationStatusMutation,
   useGetAttemptDetailQuery,

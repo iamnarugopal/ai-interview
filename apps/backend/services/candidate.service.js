@@ -1,6 +1,5 @@
 import { generateSafeUniqueID } from "../utils/job.utils.js";
 import { validateFile } from "../utils/upload.utils.js";
-import { formatVideo } from "../utils/video.utils.js";
 import crypto from "crypto";
 
 export default function candidateService(app) {
@@ -79,6 +78,15 @@ export default function candidateService(app) {
           phone_number || null,
         ],
       );
+
+      // Sync name/phone onto open invitations for this email
+      await app.invitationService.syncInvitationsFromCandidate({
+        email,
+        first_name,
+        last_name,
+        phone_code: country_id || null,
+        phone_number: phone_number || null,
+      });
 
       return await service.resendVerificationToken(email);
     },
@@ -326,6 +334,16 @@ export default function candidateService(app) {
       );
 
       const user = await getUserByField("u.id", userId);
+
+      // Keep open invitations in sync with candidate profile
+      await app.invitationService.syncInvitationsFromCandidate({
+        email: user.email,
+        first_name: user.first_name,
+        last_name: user.last_name,
+        phone_code: user.country_id || null,
+        phone_number: user.phone_number || null,
+      });
+
       return formatUser(user);
     },
     getDashboardData: async (candidate) => {
@@ -432,7 +450,7 @@ export default function candidateService(app) {
       const [rows] = await app.mysql.query(
         `SELECT 
       i.id, 
-      i.uniqueId, 
+      i.unique_id, 
       i.job_id, 
       i.company_id, 
       i.first_name, 
@@ -447,7 +465,7 @@ export default function candidateService(app) {
       c.dial AS country_phone_code
    FROM invitations i
    LEFT JOIN countries c ON i.phone_code = c.id
-   WHERE i.uniqueId = ?
+   WHERE i.unique_id = ?
    AND LOWER(i.email) = LOWER(?)
    LIMIT 1`,
         [inviteUniqueId, candidate.email],
@@ -474,24 +492,10 @@ export default function candidateService(app) {
         id: invitation.job_id,
       });
 
-      const [retakeRows] = await Promise.all([
-        app.mysql.query(
-          `SELECT question_id, retakes 
-       FROM invite_retakes 
-       WHERE invite_id = ?`,
-          [invitation.id],
-        ),
-      ]);
-
-      const retakesLeft = retakeRows[0].map((row) => ({
-        question_id: row.question_id,
-        retakes: row.retakes,
-      }));
-
       return {
         invitationDetail: invitation,
         jobDetail,
-        retakesLeft,
+        retakesLeft: [],
       };
     },
     decreaseRetake: async ({ invite_id, question_id }) => {
@@ -499,32 +503,9 @@ export default function candidateService(app) {
         throw new Error("invite_id & question_id are required");
       }
 
-      const [result] = await app.mysql.query(
-        `
-    UPDATE invite_retakes
-    SET retakes = retakes - 1
-    WHERE invite_id = ? 
-      AND question_id = ?
-      AND retakes > 0
-    `,
-        [invite_id, question_id],
-      );
-
-      if (result.affectedRows === 0) {
-        throw new Error("No retakes left or invalid invite/question");
-      }
-
-      const [[row]] = await app.mysql.query(
-        `
-    SELECT question_id, retakes
-    FROM invite_retakes
-    WHERE invite_id = ? AND question_id = ?
-    LIMIT 1
-    `,
-        [invite_id, question_id],
-      );
-
-      return row;
+      const error = new Error("Retakes are not configured");
+      error.statusCode = 400;
+      throw error;
     },
   };
   return service;

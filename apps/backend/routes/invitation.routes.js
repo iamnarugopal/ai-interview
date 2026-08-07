@@ -9,9 +9,19 @@ export default async function invitationRoutes(app) {
     invitationController.createInvitation,
   );
   app.get(
+    "/lookup-candidate",
+    { preHandler: [app.authenticateCompany] },
+    invitationController.lookupCandidateByEmail,
+  );
+  app.get(
     "/",
     { preHandler: [app.authenticateCompany] },
     invitationController.getInvitations,
+  );
+  app.get(
+    "/candidates",
+    { preHandler: [app.authenticateCompany] },
+    invitationController.getCompanyCandidates,
   );
   app.delete(
     "/:id",

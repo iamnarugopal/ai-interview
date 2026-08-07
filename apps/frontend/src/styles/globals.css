@@ -49,6 +49,7 @@
   }
 
   .dark {
+    color-scheme: dark;
     --background: oklch(0.148 0.004 228.8);
     --foreground: oklch(0.987 0.002 197.1);
     --card: oklch(0.218 0.008 223.9);
@@ -120,6 +121,45 @@
   .grecaptcha-badge {
     visibility: hidden;
   }
+
+  /* Autofill: keep same look as default Input (no brighter border/bg) */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  input:-webkit-autofill:active,
+  input:autofill,
+  textarea:-webkit-autofill,
+  textarea:-webkit-autofill:hover,
+  textarea:-webkit-autofill:focus,
+  textarea:-webkit-autofill:active,
+  textarea:autofill,
+  select:-webkit-autofill,
+  select:-webkit-autofill:hover,
+  select:-webkit-autofill:focus,
+  select:-webkit-autofill:active,
+  select:autofill {
+    -webkit-text-fill-color: var(--foreground) !important;
+    caret-color: var(--foreground) !important;
+    color: var(--foreground) !important;
+    background-color: transparent !important;
+    background-image: none !important;
+    /* Delay browser paint so yellow/blue autofill never shows */
+    transition: background-color 99999s ease-in-out 0s !important;
+    border-color: var(--input) !important;
+    outline: none !important;
+    box-shadow: none !important;
+    -webkit-box-shadow: none !important;
+    filter: none !important;
+  }
+
+  input:-webkit-autofill:focus,
+  input:autofill:focus,
+  textarea:-webkit-autofill:focus,
+  textarea:autofill:focus,
+  select:-webkit-autofill:focus,
+  select:autofill:focus {
+    border-color: var(--primary) !important;
+  }
 }
 
 /* =========================
@@ -131,7 +171,7 @@
   }
 
   .form-select {
-    @apply h-10 w-full rounded-md border border-border bg-muted px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50;
+    @apply h-10 w-full rounded-md border border-border bg-muted px-3 py-2 text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .form-error {

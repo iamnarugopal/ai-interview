@@ -3,6 +3,60 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import "./landing.css";
 
+const companyFeatures = [
+  {
+    title: "Job openings",
+    body: "Create roles with rich descriptions, employment type, work mode, and structured interview settings.",
+  },
+  {
+    title: "Branded experience",
+    body: "Apply company themes and branding so every candidate sees a consistent, professional interview flow.",
+  },
+  {
+    title: "Candidate invites",
+    body: "Invite by email, look up returning candidates, and send guided interview links with clear expiry.",
+  },
+  {
+    title: "Hiring pipeline",
+    body: "Track every invite from invited to started, ready for review, shortlisted, rejected, or expired.",
+  },
+  {
+    title: "Video review",
+    body: "Watch camera and screen recordings side by side, then decide with the full interview context.",
+  },
+  {
+    title: "AI evaluation",
+    body: "Get overall, technical, communication, and relevance scores with per-question feedback and hire recommendations.",
+  },
+];
+
+const candidateFeatures = [
+  {
+    title: "Invitation hub",
+    body: "See every open interview invite in one dashboard, with role details and deadlines in plain view.",
+  },
+  {
+    title: "Job clarity",
+    body: "Review the company, role, and interview expectations before you start recording.",
+  },
+  {
+    title: "Device check",
+    body: "Confirm camera, microphone, and connection quality so the session runs smoothly from the first question.",
+  },
+  {
+    title: "Guided recording",
+    body: "Complete a structured video interview at your own pace, with clear prompts and timed answers.",
+  },
+  {
+    title: "AI-led questions",
+    body: "Answer adaptive spoken questions that follow your responses instead of a rigid one-size script.",
+  },
+  {
+    title: "Own your schedule",
+    body: "No calendar juggling. Finish when you are ready and submit with a clear completion flow.",
+  },
+];
+
 const Home = () => {
   return (
     <main className="bg-muted text-foreground">
@@ -26,26 +80,24 @@ const Home = () => {
             <div className="">
               <Image
                 src="/images/icon.svg"
-                alt="Candidate in a focused interview session"
+                alt="Candenix"
                 priority
                 width={80}
                 height={80}
-                className=""
-                sizes=""
               />
             </div>
             <nav className="flex items-center gap-6 text-sm text-white/85">
+              <a href="#for-companies" className="transition-colors hover:text-white">
+                For companies
+              </a>
+              <a href="#for-candidates" className="transition-colors hover:text-white">
+                For candidates
+              </a>
               <Link
                 href="/company/login"
                 className="transition-colors hover:text-white"
               >
-                Company
-              </Link>
-              <Link
-                href="/candidate/login"
-                className="transition-colors hover:text-white"
-              >
-                Candidate
+                Login
               </Link>
             </nav>
           </header>
@@ -73,7 +125,7 @@ const Home = () => {
                 </Link>
                 <Link
                   href="/candidate/login"
-                  className="inline-flex h-12 items-center rounded-md border border-white/35 bg-white/5 px-5 text-sm font-semibold text-white backdrop-blur-sm transition-colors duration-300 hover:bg-white/15"
+                  className="inline-flex h-12 items-center rounded-md border border-white/35 bg-white/5 px-5 text-sm font-semibold text-white backdrop-blur-xs transition-colors duration-300 hover:bg-white/15"
                 >
                   Candidate login
                 </Link>
@@ -125,6 +177,96 @@ const Home = () => {
               </li>
             ))}
           </ol>
+        </div>
+      </section>
+
+      {/* One job: company features */}
+      <section
+        id="for-companies"
+        className="scroll-mt-8 border-t border-border bg-background px-6 py-20 md:px-10 md:py-28 lg:px-14"
+      >
+        <div className="mx-auto max-w-5xl">
+          <p className="mb-4 text-xs font-semibold tracking-[0.18em] text-primary uppercase">
+            For companies
+          </p>
+          <h2 className="mb-4 max-w-2xl text-[clamp(1.75rem,3vw,2.5rem)] leading-tight font-semibold tracking-tight text-foreground">
+            Everything hiring teams need to run AI interviews.
+          </h2>
+          <p className="mb-14 max-w-xl text-base leading-relaxed text-muted-foreground md:text-lg">
+            From opening a role to shortlisting talent, Candenix keeps the
+            process structured, branded, and easy to review.
+          </p>
+
+          <ul className="grid gap-10 sm:grid-cols-2 md:gap-x-12 md:gap-y-14">
+            {companyFeatures.map((feature, index) => (
+              <li key={feature.title} className="border-t border-border pt-6">
+                <p className="mb-3 font-mono text-xs tracking-[0.18em] text-muted-foreground">
+                  {String(index + 1).padStart(2, "0")}
+                </p>
+                <h3 className="mb-3 text-xl font-semibold tracking-tight text-foreground">
+                  {feature.title}
+                </h3>
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  {feature.body}
+                </p>
+              </li>
+            ))}
+          </ul>
+
+          <div className="mt-14">
+            <Link
+              href="/company/signup"
+              className="group inline-flex h-12 items-center gap-2 rounded-md bg-primary px-5 text-sm font-semibold text-primary-foreground transition-[background-color,transform] duration-300 hover:bg-primary/80 active:translate-y-px"
+            >
+              Create company account
+              <ArrowRight className="size-4 transition-transform duration-300 group-hover:translate-x-0.5" />
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* One job: candidate features */}
+      <section
+        id="for-candidates"
+        className="scroll-mt-8 border-t border-border px-6 py-20 md:px-10 md:py-28 lg:px-14"
+      >
+        <div className="mx-auto max-w-5xl">
+          <p className="mb-4 text-xs font-semibold tracking-[0.18em] text-primary uppercase">
+            For candidates
+          </p>
+          <h2 className="mb-4 max-w-2xl text-[clamp(1.75rem,3vw,2.5rem)] leading-tight font-semibold tracking-tight text-foreground">
+            A clear, guided path from invite to interview.
+          </h2>
+          <p className="mb-14 max-w-xl text-base leading-relaxed text-muted-foreground md:text-lg">
+            Candidates get a focused experience: prepare devices, answer
+            adaptive questions, and submit without scheduling friction.
+          </p>
+
+          <ul className="grid gap-10 sm:grid-cols-2 md:gap-x-12 md:gap-y-14">
+            {candidateFeatures.map((feature, index) => (
+              <li key={feature.title} className="border-t border-border pt-6">
+                <p className="mb-3 font-mono text-xs tracking-[0.18em] text-muted-foreground">
+                  {String(index + 1).padStart(2, "0")}
+                </p>
+                <h3 className="mb-3 text-xl font-semibold tracking-tight text-foreground">
+                  {feature.title}
+                </h3>
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  {feature.body}
+                </p>
+              </li>
+            ))}
+          </ul>
+
+          <div className="mt-14">
+            <Link
+              href="/candidate/login"
+              className="group inline-flex h-12 items-center gap-2 rounded-md border border-border bg-background px-5 text-sm font-semibold text-foreground transition-colors duration-300 hover:bg-muted"
+            >
+              Go to candidate login
+              <ArrowRight className="size-4 transition-transform duration-300 group-hover:translate-x-0.5" />
+            </Link>
+          </div>
         </div>
       </section>
 

@@ -38,24 +38,28 @@ export const useInterviewFlow = ({
    */
 
   const [completeInterviewApi] = useCompleteInterviewMutation();
+  const [isEnding, setIsEnding] = useState(false);
+  const endingRef = useRef(false);
+
   const interview = useInterview({
     uniqueId,
     videoDeviceId,
     audioDeviceId,
   });
 
+  const endInterviewRef = useRef<
+    (options?: { complete?: boolean; navigate?: boolean }) => Promise<void>
+  >(async () => {});
+
   const screenShare = useScreenShare({
-    onEnded: async () => {
+    onEnded: () => {
       toast.error("Screen sharing has stopped.");
 
-      try {
-        await Promise.all([
-          cameraChunkRecorder.stop(),
-          screenChunkRecorder.stop(),
-        ]);
-      } finally {
-        interview.stopInterview();
-      }
+      // Screen track already ended — still tear down cam/mic/recorders.
+      void endInterviewRef.current({
+        complete: false,
+        navigate: false,
+      });
     },
   });
 
@@ -435,11 +439,93 @@ export const useInterviewFlow = ({
   const cleanupRef = useRef(cleanup);
   cleanupRef.current = cleanup;
 
+  const resetRecordingRef = useRef(resetRecording);
+  resetRecordingRef.current = resetRecording;
+
   const stopAudioRef = useRef(stopAudio);
   stopAudioRef.current = stopAudio;
 
   const stopInterviewRef = useRef(stopInterview);
   stopInterviewRef.current = stopInterview;
+
+  const sttStopRef = useRef(stt.stop);
+  sttStopRef.current = stt.stop;
+
+  const sttResetRef = useRef(stt.reset);
+  sttResetRef.current = stt.reset;
+
+  const sessionUniqueIdRef = useRef(session?.uniqueId);
+  sessionUniqueIdRef.current = session?.uniqueId;
+
+  /**
+   * ------------------------------------------------------------------
+   * End / tear down
+   * Stops cam, mic, screen, chunk uploaders, STT, and answer recorder.
+   * ------------------------------------------------------------------
+   */
+  const endInterview = useCallback(
+    async ({
+      complete = true,
+      navigate = true,
+    }: {
+      complete?: boolean;
+      navigate?: boolean;
+    } = {}) => {
+      if (endingRef.current) {
+        return;
+      }
+
+      endingRef.current = true;
+      setIsEnding(true);
+
+      const sessionUniqueId = sessionUniqueIdRef.current;
+
+      stopAudioRef.current();
+      resetRecordingRef.current();
+      cleanupRef.current();
+
+      try {
+        await sttStopRef.current();
+      } catch (error) {
+        console.error(error);
+      }
+
+      sttResetRef.current();
+
+      try {
+        await Promise.all([
+          cameraChunkRecorderRef.current.stop(),
+          screenChunkRecorderRef.current.stop(),
+        ]);
+      } catch (error) {
+        console.error(error);
+      }
+
+      screenShareRef.current.stop();
+      stopInterviewRef.current();
+
+      if (complete && sessionUniqueId) {
+        try {
+          await completeInterviewApi({
+            sessionUniqueId,
+          }).unwrap();
+        } catch (error) {
+          console.error(error);
+        }
+      }
+
+      if (navigate) {
+        router.replace("/candidate/interviews/thank-you");
+        return;
+      }
+
+      endingRef.current = false;
+      setIsEnding(false);
+    },
+    [completeInterviewApi, router],
+  );
+
+  endInterviewRef.current = endInterview;
 
   useEffect(() => {
     return () => {
@@ -467,6 +553,7 @@ export const useInterviewFlow = ({
       interviewStarted,
 
       isStarting,
+      isEnding,
       isCompleted,
       outro,
       startStatus,
@@ -521,6 +608,8 @@ export const useInterviewFlow = ({
       startInterview,
 
       handleAnswer,
+
+      endInterview,
     },
     stt: {
       transcript: stt.transcript,

@@ -91,10 +91,10 @@ export default function Toolbar({ editor, htmlMode, onToggleHtml }: Props) {
   });
 
   return (
-    <div className="sticky top-0 z-10 flex flex-wrap items-center gap-1 rounded-t-xl border-b bg-background p-2">
+    <div className="sticky top-0 z-10 flex flex-wrap items-center gap-1 rounded-t-xl border-b border-white/10 bg-[#111a22] p-2">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" className="min-w-[170px] justify-between">
+          <Button variant="outline" className="min-w-42.5 justify-between">
             {currentHeading}
             <ChevronDown className="size-4" />
           </Button>

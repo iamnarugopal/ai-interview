@@ -3,7 +3,7 @@ import Signup from "@/components/common/forms/candidate/Signup";
 
 const SignupPage = () => {
   return (
-    <CandidateLayout>
+    <CandidateLayout wide>
       <Signup />
     </CandidateLayout>
   );

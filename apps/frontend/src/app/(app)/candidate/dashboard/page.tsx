@@ -54,7 +54,7 @@ const Dashboard = () => {
         ) : activeJobs.length > 0 ? (
           <div className="flex flex-col gap-4">
             {activeJobs.map((job) => (
-              <InterviewCard key={job.invite.uniqueId} data={job} />
+              <InterviewCard key={job.invite.unique_id} data={job} />
             ))}
           </div>
         ) : (

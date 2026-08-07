@@ -1,5 +1,3 @@
-import { VideoProps } from "./video";
-
 export interface CreateInvitationPayload {
   job_id: number;
   first_name: string;
@@ -11,7 +9,7 @@ export interface CreateInvitationPayload {
 
 export interface Invitation {
   id: number;
-  uniqueId: string;
+  unique_id: string;
   job_id: number;
   company_id: number;
   first_name: string;
@@ -25,11 +23,13 @@ export interface Invitation {
   updated_at: string;
   country_name: string;
   country_dial: string;
+  job_title?: string;
+  job_unique_id?: string;
 }
 
 export interface CandidateInvitation {
   id: number;
-  uniqueId: string;
+  unique_id: string;
   slug: string;
   company_id: number;
   title: string;
@@ -44,10 +44,7 @@ export interface CandidateInvitation {
   updated_at: string;
   is_active: number;
   deleted_at: null;
-  candidate_thinking_time: number;
-  candidate_max_ans_time: number;
   theme_id: null;
-  question_retakes: number;
   invitation_id: number;
   invitation_status: number;
   expiry_date: string;
@@ -62,23 +59,15 @@ export interface GetInvitationResponse {
   closedCount: number;
 }
 
+export interface GetCompanyCandidatesResponse extends GetInvitationResponse {
+  allCount: number;
+}
+
 export interface UpdateInvitationPayload {
   id: number;
   data: {
     status: number;
   };
-}
-
-export interface InvitationAttempt {
-  id: number;
-  question_id: number;
-  question: string;
-  question_explanation: string;
-  question_video_id: number;
-  answer_video_id: number;
-  invite_id: number;
-  created_at: string;
-  updated_at: string;
 }
 
 export interface ReviewDetail {
@@ -90,18 +79,105 @@ export interface ReviewDetail {
   updated_at: string;
 }
 
-export interface AttemptDetail {
-  attempt: InvitationAttempt;
-  questionVideo: VideoProps;
-  answerVideo: Omit<VideoProps, "company_id" | "display_name" | "is_recorded">;
+export interface InterviewSessionSummary {
+  id: number;
+  unique_id: string;
+  status: string;
+  duration_seconds: number | null;
+  minimum_questions: number | null;
+  total_questions: number | null;
+  total_answered: number | null;
+  started_at: string | null;
+  ends_at: string | null;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface InterviewQAItem {
+  question_id: number;
+  question_unique_id: string;
+  sequence_no: number;
+  question_type: string | null;
+  question_text: string;
+  difficulty: string | null;
+  answer_id: number | null;
+  answer_unique_id: string | null;
+  answer_transcript: string | null;
+  answer_score: number | null;
+  answer_quality: string | null;
+  ai_feedback: string | null;
+  answer_duration_seconds: number | null;
+}
+
+export interface InterviewMediaItem {
+  media_type: "camera" | "screen";
+  merge_status: "pending" | "processing" | "ready" | "failed";
+  video_url: string | null;
+  stream_url: string | null;
+  thumbnail_url: string | null;
+  duration_seconds: number | null;
+  error_message: string | null;
+  updated_at: string | null;
+}
+
+export interface InterviewMediaBundle {
+  camera: InterviewMediaItem | null;
+  screen: InterviewMediaItem | null;
+}
+
+export type InterviewRecommendation =
+  | "strong_hire"
+  | "hire"
+  | "consider"
+  | "no_hire";
+
+export interface InterviewResultDetail {
+  id: number;
+  session_id: number;
+  overall_score: number | null;
+  technical_score: number | null;
+  communication_score: number | null;
+  relevance_score: number | null;
+  strengths: string | null;
+  weaknesses: string | null;
+  summary: string | null;
+  recommendation: InterviewRecommendation | null;
+  generated_at: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface GetAttemptDetailResponse {
   inviteDetail: Invitation;
-  attemptDetail: AttemptDetail[];
   reviewDetail: ReviewDetail | null;
+  session: InterviewSessionSummary | null;
+  qa: InterviewQAItem[];
+  media: InterviewMediaBundle;
+  result: InterviewResultDetail | null;
 }
 
 export interface UpdateInvitationStatusResponse {
   status: number;
+}
+
+export interface LookupCandidateCountry {
+  id: number;
+  name: string;
+  dial: string;
+}
+
+export interface LookupCandidate {
+  id: number;
+  first_name: string;
+  last_name: string;
+  email: string;
+  phone_number: string | null;
+  phone_code: number | null;
+  country: LookupCandidateCountry | null;
+}
+
+export interface LookupCandidateResponse {
+  exists: boolean;
+  candidate: LookupCandidate | null;
 }

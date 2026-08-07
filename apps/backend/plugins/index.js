@@ -12,6 +12,7 @@ import responseFormatterPlugin from "./responseFormatter.plugin.js";
 import mailerPlugin from "./mailer.plugin.js";
 import cloudinaryPlugin from "./cloudinary.plugin.js";
 import rateLimitPlugin from "./rateLimit.plugin.js";
+import mediaMergePlugin from "./mediaMerge.plugin.js";
 
 async function plugins(app) {
   await app.register(envPlugin);
@@ -27,6 +28,7 @@ async function plugins(app) {
   await app.register(responseFormatterPlugin);
   await app.register(mailerPlugin);
   await app.register(cloudinaryPlugin);
+  await app.register(mediaMergePlugin);
 }
 
 export default fp(plugins);

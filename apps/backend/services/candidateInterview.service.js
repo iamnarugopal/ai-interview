@@ -1,7 +1,6 @@
 import { getInitialQuestion } from "../utils/helper.utils.js";
 import { generateSafeUniqueID } from "../utils/job.utils.js";
 import { validateFile } from "../utils/upload.utils.js";
-import { formatVideo } from "../utils/video.utils.js";
 import crypto from "crypto";
 
 const persistInterviewMediaChunk = async ({
@@ -102,6 +101,70 @@ const persistInterviewMediaChunk = async ({
   }
 };
 
+const cleanupMergedMediaChunks = async ({
+  app,
+  sessionId,
+  mediaType,
+  chunks,
+  keepPublicId,
+}) => {
+  const publicIds = [
+    ...new Set(
+      chunks
+        .map((chunk) => chunk.cloudinary_public_id)
+        .filter((id) => id && id !== keepPublicId),
+    ),
+  ];
+
+  if (publicIds.length) {
+    const results = await Promise.allSettled(
+      publicIds.map((id) => app.cloudinary.destroy(id, "video")),
+    );
+
+    const failed = results.filter((result) => result.status === "rejected");
+    if (failed.length) {
+      app.log.warn(
+        {
+          sessionId,
+          mediaType,
+          failedCount: failed.length,
+          total: publicIds.length,
+        },
+        "Some interview media chunks failed Cloudinary cleanup",
+      );
+    }
+  }
+
+  await app.mysql.query(
+    `
+DELETE FROM interview_media_chunks
+WHERE session_id = ?
+  AND media_type = ?
+  AND status = 'uploaded'
+`,
+    [sessionId, mediaType],
+  );
+
+  app.log.info(
+    {
+      sessionId,
+      mediaType,
+      deletedChunkCount: chunks.length,
+      destroyedCloudinaryAssets: publicIds.length,
+    },
+    "Interview media chunks cleaned up after merge",
+  );
+};
+
+const buildSessionMediaFolder = (session, mediaType) =>
+  [
+    "interviews",
+    `company_${session.company_id}`,
+    `job_${session.job_id}`,
+    `session_${session.unique_id}`,
+    mediaType,
+  ].join("/");
+
 export default function candidateInterviewService(app) {
   const service = {
     startInterview: async (candidate, inviteUniqueId) => {
@@ -115,7 +178,7 @@ export default function candidateInterviewService(app) {
           `
           SELECT
             i.id AS invitation_id,
-            i.uniqueId AS invitation_unique_id,
+            i.unique_id AS invitation_unique_id,
             i.job_id,
             i.company_id,
             i.email AS invitation_email,
@@ -130,7 +193,7 @@ export default function candidateInterviewService(app) {
           INNER JOIN jobs j
             ON j.id = i.job_id
 
-          WHERE i.uniqueId = ?
+          WHERE i.unique_id = ?
             AND LOWER(i.email) = LOWER(?)
             AND i.status IN (1, 2)
 
@@ -995,11 +1058,13 @@ WHERE id = ?
         `
 SELECT
   ins.id,
+  ins.unique_id,
   ins.invitation_id,
   ins.candidate_id,
+  ins.company_id,
+  ins.job_id,
   ins.status,
   ins.ends_at,
-  ins.job_id,
 
   j.title,
   j.description,
@@ -1028,6 +1093,7 @@ LIMIT 1
       }
 
       if (session.status === "completed") {
+        service.scheduleInterviewMediaMerge(session.id);
         return true;
       }
 
@@ -1036,18 +1102,6 @@ LIMIT 1
         error.statusCode = 400;
         throw error;
       }
-
-      const [jobTagRows] = await app.mysql.query(
-        `
-SELECT tag
-FROM job_tags
-WHERE job_id = ?
-ORDER BY tag ASC
-`,
-        [session.job_id],
-      );
-
-      const jobTags = jobTagRows.map((item) => item.tag);
 
       const [historyRows] = await app.mysql.query(
         `
@@ -1076,7 +1130,6 @@ ORDER BY iq.sequence_no ASC
           description: session.description,
           experience_min: session.experience_min,
           experience_max: session.experience_max,
-          job_tags: jobTags,
         },
 
         interviewHistory: historyRows.map((item) => ({
@@ -1154,8 +1207,251 @@ ORDER BY iq.sequence_no ASC
         connection.release();
       }
 
+      // Enqueue + merge in background — candidate can close the browser
+      service.scheduleInterviewMediaMerge(session.id);
+
       return true;
     },
+
+    enqueueInterviewMediaMerge: async (sessionId) => {
+      await app.mysql.query(
+        `
+INSERT IGNORE INTO interview_session_media (session_id, media_type, merge_status)
+VALUES (?, 'camera', 'pending'), (?, 'screen', 'pending')
+`,
+        [sessionId, sessionId],
+      );
+    },
+
+    scheduleInterviewMediaMerge: (sessionId) => {
+      setImmediate(() => {
+        service
+          .enqueueInterviewMediaMerge(sessionId)
+          .then(() => service.mergeInterviewMedia(sessionId))
+          .catch((err) => {
+            app.log.error(
+              { err, sessionId },
+              "Failed to schedule interview media merge",
+            );
+          });
+      });
+    },
+
+    mergeInterviewMedia: async (sessionId) => {
+      const [sessionRows] = await app.mysql.query(
+        `
+SELECT id, unique_id, company_id, job_id
+FROM interview_sessions
+WHERE id = ?
+LIMIT 1
+`,
+        [sessionId],
+      );
+
+      const session = sessionRows[0];
+
+      if (!session) {
+        app.log.warn({ sessionId }, "Cannot merge media — session not found");
+        return;
+      }
+
+      const [mediaRows] = await app.mysql.query(
+        `
+SELECT id, media_type, merge_status
+FROM interview_session_media
+WHERE session_id = ?
+  AND merge_status IN ('pending', 'failed', 'processing')
+`,
+        [sessionId],
+      );
+
+      for (const media of mediaRows) {
+        await service.mergeSessionMediaType(session, media);
+      }
+    },
+
+    mergeSessionMediaType: async (session, media) => {
+      const [claim] = await app.mysql.query(
+        `
+UPDATE interview_session_media
+SET merge_status = 'processing', error_message = NULL
+WHERE id = ?
+  AND merge_status IN ('pending', 'failed', 'processing')
+`,
+        [media.id],
+      );
+
+      if (!claim.affectedRows) {
+        return;
+      }
+
+      try {
+        const [chunks] = await app.mysql.query(
+          `
+SELECT cloudinary_public_id, duration_seconds
+FROM interview_media_chunks
+WHERE session_id = ?
+  AND media_type = ?
+  AND status = 'uploaded'
+ORDER BY chunk_index ASC
+`,
+          [session.id, media.media_type],
+        );
+
+        if (!chunks.length) {
+          await app.mysql.query(
+            `
+UPDATE interview_session_media
+SET
+  merge_status = 'ready',
+  cloudinary_public_id = NULL,
+  cloudinary_video_url = NULL,
+  cloudinary_optimized_video_url = NULL,
+  cloudinary_stream_url = NULL,
+  cloudinary_thumbnail_url = NULL,
+  duration_seconds = NULL,
+  error_message = NULL
+WHERE id = ?
+`,
+            [media.id],
+          );
+
+          app.log.info(
+            {
+              sessionId: session.id,
+              mediaType: media.media_type,
+            },
+            "No chunks to merge — marked ready",
+          );
+          return;
+        }
+
+        const folder = buildSessionMediaFolder(session, media.media_type);
+        const publicIds = chunks.map((chunk) => chunk.cloudinary_public_id);
+
+        const merged = await app.cloudinary.concatenateVideos(
+          publicIds,
+          folder,
+          {
+            public_id: `${media.media_type}_final`,
+            eager_thumb: true,
+            width: 1280,
+            height: 720,
+          },
+        );
+
+        const durationSeconds =
+          merged.duration ??
+          chunks.reduce(
+            (sum, chunk) => sum + (Number(chunk.duration_seconds) || 0),
+            0,
+          );
+
+        await app.mysql.query(
+          `
+UPDATE interview_session_media
+SET
+  merge_status = 'ready',
+  cloudinary_public_id = ?,
+  cloudinary_video_url = ?,
+  cloudinary_optimized_video_url = ?,
+  cloudinary_stream_url = ?,
+  cloudinary_thumbnail_url = ?,
+  duration_seconds = ?,
+  error_message = NULL
+WHERE id = ?
+`,
+          [
+            merged.public_id,
+            merged.url,
+            merged.optimized_url,
+            merged.stream_url,
+            merged.thumbnail_url,
+            durationSeconds,
+            media.id,
+          ],
+        );
+
+        app.log.info(
+          {
+            sessionId: session.id,
+            mediaType: media.media_type,
+            publicId: merged.public_id,
+            chunkCount: chunks.length,
+          },
+          "Interview media merged successfully",
+        );
+
+        try {
+          await cleanupMergedMediaChunks({
+            app,
+            sessionId: session.id,
+            mediaType: media.media_type,
+            chunks,
+            keepPublicId: merged.public_id,
+          });
+        } catch (cleanupError) {
+          // Merged video is already saved — don't fail the merge for cleanup issues
+          app.log.error(
+            {
+              err: cleanupError,
+              sessionId: session.id,
+              mediaType: media.media_type,
+            },
+            "Failed to clean up interview media chunks after merge",
+          );
+        }
+      } catch (error) {
+        await app.mysql.query(
+          `
+UPDATE interview_session_media
+SET merge_status = 'failed', error_message = ?
+WHERE id = ?
+`,
+          [error.message?.slice(0, 2000) || "Merge failed", media.id],
+        );
+
+        app.log.error(
+          {
+            err: error,
+            sessionId: session.id,
+            mediaType: media.media_type,
+          },
+          "Interview media merge failed",
+        );
+      }
+    },
+
+    processPendingMediaMerges: async (limit = 5) => {
+      const [rows] = await app.mysql.query(
+        `
+SELECT DISTINCT session_id
+FROM interview_session_media
+WHERE merge_status IN ('pending', 'failed')
+   OR (
+     merge_status = 'processing'
+     AND updated_at < NOW() - INTERVAL 15 MINUTE
+   )
+ORDER BY updated_at ASC
+LIMIT ?
+`,
+        [limit],
+      );
+
+      for (const row of rows) {
+        try {
+          await service.mergeInterviewMedia(row.session_id);
+        } catch (error) {
+          app.log.error(
+            { err: error, sessionId: row.session_id },
+            "Pending media merge retry failed",
+          );
+        }
+      }
+
+      return rows.length;
+    },
+
     uploadMediaChunk: async (candidate, sessionUniqueId, payload) => {
       const { fields, file } = payload;
 

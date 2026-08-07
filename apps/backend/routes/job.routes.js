@@ -6,7 +6,7 @@ export default async function jobRoutes(app) {
   app.post("/", { preHandler: [app.authenticateCompany] }, jobController.createJob);
   app.get("/", { preHandler: [app.authenticateCompany] }, jobController.getJobs);
   app.get(
-    "/:uniqueID",
+    "/:unique_id",
     { preHandler: [app.authenticateCompany] },
     jobController.getJobById,
   );
@@ -16,19 +16,14 @@ export default async function jobRoutes(app) {
     jobController.updateJob,
   );
   app.patch(
-    "/:uniqueID/toggle-status",
+    "/:unique_id/toggle-status",
     { preHandler: [app.authenticateCompany] },
     jobController.updateJobStatus,
   );
   app.delete(
-    "/:uniqueID",
+    "/:unique_id",
     { preHandler: [app.authenticateCompany] },
     jobController.deleteJob,
-  );
-  app.delete(
-    "/tag/:id",
-    { preHandler: [app.authenticateCompany] },
-    jobController.deleteTagById,
   );
   app.delete(
     "/question/:id",
@@ -36,7 +31,7 @@ export default async function jobRoutes(app) {
     jobController.deleteQuestionById,
   );
   app.get(
-    "/question/:uniqueID",
+    "/question/:unique_id",
     { preHandler: [app.authenticateCompany] },
     jobController.getJobQuestionById,
   );

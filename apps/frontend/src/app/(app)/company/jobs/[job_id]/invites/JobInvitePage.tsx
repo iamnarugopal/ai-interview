@@ -1,9 +1,9 @@
 "use client";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { FaPen, FaSearch, FaTimes } from "react-icons/fa";
+import { FaPen, FaPlus, FaSearch, FaTimes } from "react-icons/fa";
 import {
   Dialog,
   DialogBody,
@@ -13,7 +13,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   useSearchParams,
   useRouter,
@@ -21,15 +20,14 @@ import {
   useParams,
 } from "next/navigation";
 import { toast } from "react-toastify";
-import { Controller, SubmitHandler, useForm } from "react-hook-form";
-import { SelectDataProps } from "@/types/common";
-import ReactSelect from "@/components/ui/ReactSelect";
-import NotFound from "@/components/ui/not-found";
 import Loader from "@/components/ui/loader";
-import CandidateInvitedCard from "@/components/templates/frontend/job/CandidateInvitedCard";
-import CandidateCard from "@/components/templates/frontend/job/CandidateCard";
+import CandidateCard, {
+  type CandidateStatusAction,
+} from "@/components/templates/frontend/job/CandidateCard";
+import InviteCandidateForm, {
+  type InviteCandidateFormValues,
+} from "@/components/templates/frontend/job/InviteCandidateForm";
 import { useGetJobByIdQuery } from "@/services/job";
-import { useGetCountriesQuery } from "@/services/common";
 import {
   useCreateInvitationMutation,
   useDeleteInitationMutation,
@@ -37,15 +35,22 @@ import {
   useUpdateInitationStatusMutation,
 } from "@/services/invitation";
 import { Invitation } from "@/types/invitation";
-import { InvitationStatus } from "@/utils/constant";
 
-interface FormInputs {
-  first_name: string;
-  last_name: string;
-  email: string;
-  phone_code: SelectDataProps;
-  phone_number: string;
-}
+type InviteTab = "invited" | "ready_for_review" | "shortlisted" | "closed";
+
+const STATUS_MAP = {
+  invited: "1,2",
+  ready_for_review: "3",
+  shortlisted: "4",
+  closed: "5,6,7",
+} as const;
+
+const TABS: Array<{ value: InviteTab; label: string }> = [
+  { value: "invited", label: "Invited" },
+  { value: "ready_for_review", label: "Ready for Review" },
+  { value: "shortlisted", label: "Shortlisted" },
+  { value: "closed", label: "Closed" },
+];
 
 const JobInvitePage = () => {
   const pathname = usePathname();
@@ -54,41 +59,17 @@ const JobInvitePage = () => {
   const searchParams = useSearchParams();
   const search = searchParams.get("search");
   const status = searchParams.get("status");
-  const {
-    control,
-    register,
-    handleSubmit,
-    formState: { errors },
-    reset,
-    watch,
-    setValue,
-  } = useForm<FormInputs>();
 
-  const STATUS_MAP = {
-    invited: "1,2",
-    ready_for_review: "3",
-    shortlisted: "4",
-    closed: "5,6,7",
-  } as const;
+  const tabValue: InviteTab =
+    status && status in STATUS_MAP ? (status as InviteTab) : "invited";
+  const statusId = STATUS_MAP[tabValue];
 
-  const statusId = STATUS_MAP[status as keyof typeof STATUS_MAP] ?? "1,2";
-
-  // const statusId =
-  //   status && status in InvitationStatus
-  //     ? InvitationStatus[status as keyof typeof InvitationStatus]
-  //     : 1;
-
-  const { data: phoneCodeList } = useGetCountriesQuery();
-  const {
-    data: jobData,
-    refetch,
-    isLoading: isJobDataLoading,
-  } = useGetJobByIdQuery(params?.job_id);
+  const { data: jobData } = useGetJobByIdQuery(params?.job_id);
 
   const {
     data: invitationList,
     refetch: refetchInvitations,
-    isLoading: isInvitationListoading,
+    isLoading: isInvitationListLoading,
   } = useGetInvitationsQuery({ job_id: params?.job_id, status: statusId });
 
   const [createInvitation, { isLoading: isCreateInvitationLoading }] =
@@ -101,16 +82,41 @@ const JobInvitePage = () => {
   ] = useUpdateInitationStatusMutation();
 
   const searchRef = useRef<HTMLInputElement>(null);
-  const [searchText, setSearchText] = useState<string>("");
-  const [searchError, setSearchError] = useState<boolean>(false);
-  const [tabValue, setTabValue] = useState<string>("invited");
-
-  const [isStatusModalOpen, setIsStatusModalOpen] = useState<string>("");
-  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState<boolean>(false);
-  const [isDeleteLoading, setIsDeleteLoading] = useState<boolean>(false);
+  const [searchText, setSearchText] = useState("");
+  const [isInviteFormOpen, setIsInviteFormOpen] = useState(false);
+  const [isStatusModalOpen, setIsStatusModalOpen] = useState("");
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [selectedCandidate, setSelectedCandidate] = useState<Invitation | null>(
     null,
   );
+  const [inviteFormKey, setInviteFormKey] = useState(0);
+
+  const invitations = invitationList?.data?.invitations ?? [];
+  const counts = {
+    invited: invitationList?.data?.invitedCount || 0,
+    ready_for_review: invitationList?.data?.readyForReviewCount || 0,
+    shortlisted: invitationList?.data?.shortlistedCount || 0,
+    closed: invitationList?.data?.closedCount || 0,
+  };
+  const hasInvitedCandidates = counts.invited > 0;
+  const showInviteForm = !hasInvitedCandidates || isInviteFormOpen;
+
+  const filteredInvitations = (() => {
+    const query = (search || "").trim().toLowerCase();
+    if (!query) return invitations;
+    return invitations.filter((item) => {
+      const haystack = [
+        item.first_name,
+        item.last_name,
+        item.email,
+        item.phone_number,
+        item.country_dial,
+      ]
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(query);
+    });
+  })();
 
   const deleteModalOpen = (candidate: Invitation) => {
     setIsDeleteModalOpen(true);
@@ -130,92 +136,92 @@ const JobInvitePage = () => {
     setSelectedCandidate(null);
   };
 
-  const tabValueChange = (val: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set("status", val);
-    const url = `${pathname}?${params.toString()}`;
-    // setTabValue(val);
-    router.push(url);
+  const handleStatusAction = (
+    type: CandidateStatusAction,
+    candidate: Invitation,
+  ) => {
+    if (type === "cancelled") {
+      deleteModalOpen(candidate);
+      return;
+    }
+    statusModalOpen(type, candidate);
   };
 
-  const onSubmit: SubmitHandler<FormInputs> = async (data) => {
+  const tabValueChange = (val: string) => {
+    const next = new URLSearchParams(searchParams.toString());
+    next.set("status", val);
+    router.push(`${pathname}?${next.toString()}`);
+  };
+
+  const onInviteSubmit = async (data: InviteCandidateFormValues) => {
     try {
       if (!jobData?.data?.id) {
         toast.error("Job id is missing");
         return;
       }
-      const body = {
-        ...data,
-        job_id: jobData?.data?.id,
-        phone_code: Number(data?.phone_code?.value),
-      };
-      const res = await createInvitation(body).unwrap();
+
+      const res = await createInvitation({
+        job_id: jobData.data.id,
+        first_name: data.first_name,
+        last_name: data.last_name,
+        email: data.email,
+        phone_code: Number(data.phone_code?.value),
+        phone_number: data.phone_number,
+      }).unwrap();
 
       if (res?.success) {
-        reset({
-          first_name: "",
-          last_name: "",
-          email: "",
-          phone_code: { value: "", label: "" },
-          phone_number: "",
-        });
+        setInviteFormKey((key) => key + 1);
+        setIsInviteFormOpen(false);
         refetchInvitations();
-        toast.success(res?.message);
+        toast.success(res.message);
       } else {
         throw new Error(res?.message);
       }
     } catch (err: any) {
-      console.log(err);
       toast.error(
         err?.data?.message || err?.message || err || "Something went wrong!",
       );
     }
   };
 
-  const searchSubmit = () => {
-    if (!searchText) {
-      setSearchError(true);
-      if (searchRef.current) {
-        searchRef.current.focus();
-      }
-      return;
+  const searchSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const next = new URLSearchParams(searchParams.toString());
+    if (searchText.trim()) {
+      next.set("search", searchText.trim());
+    } else {
+      next.delete("search");
     }
-    const currentParams = new URLSearchParams(searchParams.toString());
-    currentParams.set("search", searchText);
-    router.replace(`?${currentParams.toString()}`);
+    router.replace(`?${next.toString()}`);
   };
 
   const clearSearch = () => {
-    setSearchError(false);
     setSearchText("");
-    const currentParams = new URLSearchParams(searchParams.toString());
-    currentParams.delete("search");
-    router.replace(`?${currentParams.toString()}`);
+    const next = new URLSearchParams(searchParams.toString());
+    next.delete("search");
+    router.replace(`?${next.toString()}`);
   };
 
   const deleteInvitationFunction = async () => {
     try {
       if (!selectedCandidate?.id) {
-        toast.success("ID not found");
+        toast.error("ID not found");
         return;
       }
-      const res = await deleteInvitation(selectedCandidate?.id).unwrap();
+      const res = await deleteInvitation(selectedCandidate.id).unwrap();
       if (res?.success) {
         refetchInvitations();
         deleteModalClose();
-        toast.success(res?.message);
+        toast.success(res.message);
       } else {
         throw new Error(res?.message);
       }
     } catch (err: any) {
-      console.log(err);
       toast.error(
         err?.data?.message || err?.message || err || "Something went wrong!",
       );
     }
   };
-
-  // 1=Invited, 2=Interview Started, 3=Interview Completed, 4=Shortlisted, 5=Rejected, 6=Expired, 7=Cancelled
 
   const changeStatus = async () => {
     try {
@@ -224,7 +230,7 @@ const JobInvitePage = () => {
         return;
       }
       const data = {
-        id: selectedCandidate?.id,
+        id: selectedCandidate.id,
         data: {
           status:
             isStatusModalOpen === "ready_for_review"
@@ -240,7 +246,7 @@ const JobInvitePage = () => {
       if (res?.success) {
         refetchInvitations();
         statusModalClose();
-        toast.success(res?.message);
+        toast.success(res.message);
       } else {
         throw new Error(res?.message);
       }
@@ -252,309 +258,171 @@ const JobInvitePage = () => {
   };
 
   useEffect(() => {
-    if (search) {
-      setSearchText(!!search ? search : "");
-    }
-    if (status) {
-      setTabValue(!!status ? status : "invited");
-    }
-  }, [search, status]);
+    setSearchText(search || "");
+  }, [search]);
 
   return (
     <>
       <section className="flex min-h-full flex-1 flex-col py-5 lg:py-6">
         <div className="container">
-          <h1 className="mb-5 flex items-center gap-2">
-            <span>{jobData?.data?.title}</span>
-            <Button variant={"outline"} className="" asChild>
-              <Link href={`/company/jobs/${params?.job_id}/edit`}>
-                <FaPen className="size-2" /> Edit
-              </Link>
-            </Button>
-          </h1>
-
-          <div>
-            <Tabs value={tabValue} onValueChange={tabValueChange} className="">
-              <div className="flex flex-col gap-4 mb-5 lg:flex-row lg:mb-6 justify-between">
-                <div className="">
-                  <TabsList className="h-auto w-full grow justify-start overflow-auto rounded-md border border-white/8 bg-[#111a22] p-0">
-                    <TabsTrigger
-                      value="invited"
-                      className="py-2 h-11 px-6 sm:px-10 border-b-2 bg-transparent border-transparent rounded-none data-[state=active]:text-primary data-[state=active]:border-primary data-[state=active]:shadow-none"
-                    >
-                      Invited ({invitationList?.data?.invitedCount || 0})
-                    </TabsTrigger>
-                    <TabsTrigger
-                      value="ready_for_review"
-                      className="py-2 h-11 px-6 sm:px-10 border-b-2 bg-transparent border-transparent rounded-none data-[state=active]:text-primary data-[state=active]:border-primary data-[state=active]:shadow-none"
-                    >
-                      Ready for Review (
-                      {invitationList?.data?.readyForReviewCount || 0})
-                    </TabsTrigger>
-                    <TabsTrigger
-                      value="shortlisted"
-                      className="py-2 h-11 px-6 sm:px-10 border-b-2 bg-transparent border-transparent rounded-none data-[state=active]:text-primary data-[state=active]:border-primary data-[state=active]:shadow-none"
-                    >
-                      Shortlisted ({invitationList?.data?.shortlistedCount || 0}
-                      )
-                    </TabsTrigger>
-                    <TabsTrigger
-                      value="closed"
-                      className="py-2 h-11 px-6 sm:px-10 border-b-2 bg-transparent border-transparent rounded-none data-[state=active]:text-primary data-[state=active]:border-primary data-[state=active]:shadow-none"
-                    >
-                      Closed ({invitationList?.data?.closedCount || 0})
-                    </TabsTrigger>
-                  </TabsList>
-                </div>
-                <div>
-                  <div className="">
-                    <div className="flex grow rounded-md border border-white/8 bg-[#111a22]">
-                      <div className="relative grow">
-                        <Input
-                          ref={searchRef}
-                          type="text"
-                          className="rounded-r-none md:min-w-60 h-11.5"
-                          placeholder="Search candidate"
-                          value={searchText}
-                          onChange={(e) => {
-                            setSearchText(e.target.value);
-                            if (e.target.value) {
-                              setSearchError(false);
-                            }
-                          }}
-                        />
-                      </div>
-                      <div className="shrink-0">
-                        {!!searchText && (
-                          <Button
-                            type="button"
-                            variant={"outline"}
-                            className="h-full rounded-none border-l-0"
-                            onClick={clearSearch}
-                          >
-                            <FaTimes />
-                          </Button>
-                        )}
-                        <Button
-                          onClick={searchSubmit}
-                          type="button"
-                          variant={"outline"}
-                          className="rounded-l-none  border-l-0  h-full"
-                        >
-                          <FaSearch />
-                        </Button>
-                      </div>
-                    </div>
-                    {searchError && (
-                      <div className="form-error">Search is required</div>
-                    )}
-                  </div>
-                </div>
+          <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <div className="mb-1 flex flex-wrap items-center gap-2">
+                <h1 className="mb-0">{jobData?.data?.title || "Job invites"}</h1>
+                <Button variant="outline" size="sm" asChild>
+                  <Link href={`/company/jobs/${params?.job_id}/edit`}>
+                    <FaPen className="size-3" /> Edit
+                  </Link>
+                </Button>
               </div>
-              {!isInvitationListoading ? (
-                <>
-                  <TabsContent value="invited">
-                    <div className="rounded-xl border border-white/8 bg-[#111a22] p-3 md:p-6">
-                      <h5 className="font-semibold mb-4 md:mb-6">
-                        Candidate Information
-                      </h5>
-                      <form onSubmit={handleSubmit(onSubmit)}>
-                        <div className="flex flex-wrap -m-2">
-                          <div className="w-full sm:w-1/2 md:w-1/3 2xl:w-2/12 p-2">
-                            <Label>
-                              First Name{" "}
-                              <span className="text-destructive">*</span>
-                            </Label>
-                            <Input
-                              type="text"
-                              {...register("first_name", {
-                                required: "First name is required",
-                              })}
-                            />
-                            {errors?.first_name && (
-                              <div className="form-error">
-                                {errors?.first_name?.message}
-                              </div>
-                            )}
-                          </div>
-                          <div className="w-full sm:w-1/2 md:w-1/3  2xl:w-2/12 p-2">
-                            <Label>
-                              Last Name{" "}
-                              <span className="text-destructive">*</span>
-                            </Label>
-                            <Input
-                              type="text"
-                              {...register("last_name", {
-                                required: "Last name is required",
-                              })}
-                            />
-                            {errors?.last_name && (
-                              <div className="form-error">
-                                {errors?.last_name?.message}
-                              </div>
-                            )}
-                          </div>
-                          <div className="w-full md:w-1/3  2xl:w-auto 2xl:grow p-2">
-                            <Label>
-                              Email <span className="text-destructive">*</span>
-                            </Label>
-                            <Input
-                              type="email"
-                              {...register("email", {
-                                required: "Email is required",
-                              })}
-                            />
-                            {errors?.email && (
-                              <div className="form-error">
-                                {errors?.email?.message}
-                              </div>
-                            )}
-                          </div>
-                          <div className="w-full sm:w-1/2 md:w-1/3 2xl:w-2/12 p-2">
-                            <Label>
-                              Phone Code{" "}
-                              <span className="text-destructive">*</span>
-                            </Label>
-                            <Controller
-                              control={control}
-                              name="phone_code"
-                              rules={{ required: "Phone code is required" }}
-                              render={({ field }) => (
-                                <ReactSelect
-                                  {...field}
-                                  options={phoneCodeList}
-                                  placeholder="Select Phone Code"
-                                  instanceId="phone_code"
-                                />
-                              )}
-                            />
-                            {errors.phone_code &&
-                              typeof errors.phone_code.message === "string" && (
-                                <div className="form-error">
-                                  {errors.phone_code.message}
-                                </div>
-                              )}
-                          </div>
-                          <div className="w-full sm:w-1/2 md:w-1/3  2xl:w-2/12 p-2">
-                            <Label>
-                              Phone Number{" "}
-                              <span className="text-destructive">*</span>
-                            </Label>
-                            <Input
-                              type="text"
-                              {...register("phone_number", {
-                                required: "Phone number is required",
-                                pattern: {
-                                  value: /^[0-9]{6,15}$/,
-                                  message: "Enter valid phone number only",
-                                },
-                              })}
-                            />
-                            {errors?.phone_number && (
-                              <div className="form-error">
-                                {errors?.phone_number?.message}
-                              </div>
-                            )}
-                          </div>
-                          <div className="w-full md:w-1/3 xl:w-3/12  2xl:w-auto p-2">
-                            <div className="h-5.5 hidden md:block"></div>
-                            <Button
-                              type="submit"
-                              disabled={isCreateInvitationLoading}
-                            >
-                              {isCreateInvitationLoading
-                                ? "Inviting..."
-                                : "Invite candidate"}
-                            </Button>
-                          </div>
-                        </div>
-                      </form>
-                    </div>
-                    {!!invitationList?.data?.invitations &&
-                    invitationList?.data?.invitations?.length > 0 ? (
-                      <div className="flex flex-col gap-4 mt-4">
-                        {invitationList?.data?.invitations?.map(
-                          (item, index: number) => (
-                            <CandidateInvitedCard
-                              item={item}
-                              key={index}
-                              type="invited"
-                              deleteModalOpen={deleteModalOpen}
-                              isDeleteLoading={isDeleteLoading}
-                            />
-                          ),
-                        )}
-                      </div>
-                    ) : (
-                      <NotFound title="No Invitations sent yet." />
-                    )}
-                  </TabsContent>
-                  <TabsContent value="ready_for_review">
-                    {!!invitationList?.data?.invitations &&
-                    invitationList?.data?.invitations?.length > 0 ? (
-                      <div className="flex flex-col gap-4 mt-4">
-                        {invitationList?.data?.invitations?.map(
-                          (item, index: number) => (
-                            <CandidateCard
-                              item={item}
-                              key={index}
-                              params={params}
-                              type="ready_for_review"
-                              statusModalOpen={statusModalOpen}
-                            />
-                          ),
-                        )}
-                      </div>
-                    ) : (
-                      <NotFound />
-                    )}
-                  </TabsContent>
-                  <TabsContent value="shortlisted">
-                    {!!invitationList?.data?.invitations &&
-                    invitationList?.data?.invitations?.length > 0 ? (
-                      <div className="flex flex-col gap-4 mt-4">
-                        {invitationList?.data?.invitations?.map(
-                          (item, index: number) => (
-                            <CandidateCard
-                              item={item}
-                              key={index}
-                              params={params}
-                              type="shortlisted"
-                              statusModalOpen={statusModalOpen}
-                            />
-                          ),
-                        )}
-                      </div>
-                    ) : (
-                      <NotFound />
-                    )}
-                  </TabsContent>
-                  <TabsContent value="closed">
-                    {!!invitationList?.data?.invitations &&
-                    invitationList?.data?.invitations?.length > 0 ? (
-                      <div className="flex flex-col gap-4 mt-4">
-                        {invitationList?.data?.invitations?.map(
-                          (item, index: number) => (
-                            <CandidateCard
-                              item={item}
-                              key={index}
-                              params={params}
-                              type="closed"
-                              statusModalOpen={statusModalOpen}
-                            />
-                          ),
-                        )}
-                      </div>
-                    ) : (
-                      <NotFound />
-                    )}
-                  </TabsContent>
-                </>
-              ) : (
-                <Loader />
-              )}
-            </Tabs>
+              <p className="text-sm text-slate-400">
+                Invite candidates, track interview status, and take action.
+              </p>
+            </div>
+            <p className="font-mono text-xs tracking-[0.18em] text-slate-500 uppercase">
+              {filteredInvitations.length} shown
+            </p>
           </div>
+
+          <Tabs value={tabValue} onValueChange={tabValueChange}>
+            <div className="mb-7 flex flex-col justify-between gap-4 lg:flex-row">
+              <TabsList className="h-auto w-full grow justify-start overflow-auto rounded-md border border-white/8 bg-[#111a22] p-0 lg:w-auto">
+                {TABS.map((item) => (
+                  <TabsTrigger
+                    key={item.value}
+                    value={item.value}
+                    className="h-11 shrink-0 rounded-none border-b-2 border-transparent bg-transparent px-5 py-2 data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:shadow-none sm:px-7"
+                  >
+                    {item.label} ({counts[item.value]})
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+
+              <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-stretch lg:w-auto">
+                <form onSubmit={searchSubmit} className="w-full lg:max-w-sm">
+                  <div className="flex grow rounded-md border border-white/8 bg-[#111a22]">
+                    <div className="relative grow">
+                      <Input
+                        ref={searchRef}
+                        type="text"
+                        className="h-11.5 rounded-r-none md:min-w-60"
+                        placeholder="Search candidates"
+                        value={searchText}
+                        onChange={(e) => setSearchText(e.target.value)}
+                      />
+                    </div>
+                    <div className="shrink-0">
+                      {!!searchText && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="h-full rounded-none border-l-0"
+                          onClick={clearSearch}
+                        >
+                          <FaTimes />
+                        </Button>
+                      )}
+                      <Button
+                        type="submit"
+                        variant="outline"
+                        className="h-full rounded-l-none border-l-0"
+                      >
+                        <FaSearch />
+                      </Button>
+                    </div>
+                  </div>
+                </form>
+
+                {tabValue === "invited" && hasInvitedCandidates && (
+                  <Button
+                    type="button"
+                    variant={isInviteFormOpen ? "outline" : "default"}
+                    className="h-11.5 shrink-0"
+                    onClick={() => setIsInviteFormOpen((open) => !open)}
+                  >
+                    {isInviteFormOpen ? (
+                      <>
+                        <FaTimes /> Hide form
+                      </>
+                    ) : (
+                      <>
+                        <FaPlus /> Invite
+                      </>
+                    )}
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            {isInvitationListLoading ? (
+              <Loader />
+            ) : (
+              <>
+                <TabsContent value="invited" className="mt-0">
+                  {showInviteForm && (
+                    <div className="mb-4 rounded-xl border border-white/8 bg-[#111a22]/90 p-5 sm:p-6">
+                      <div className="mb-4">
+                        <h5 className="mb-1 text-base font-semibold text-slate-100">
+                          Invite a candidate
+                        </h5>
+                        <p className="text-sm text-slate-500">
+                          Enter email first. We&apos;ll autofill details if the
+                          candidate already has an account.
+                        </p>
+                      </div>
+                      <InviteCandidateForm
+                        key={inviteFormKey}
+                        layout="grid"
+                        isSubmitting={isCreateInvitationLoading}
+                        onSubmit={onInviteSubmit}
+                      />
+                    </div>
+                  )}
+
+                  {filteredInvitations.length === 0 ? (
+                    showInviteForm ? null : <EmptyState />
+                  ) : (
+                    <div className="flex flex-col gap-3">
+                      {filteredInvitations.map((item) => (
+                        <CandidateCard
+                          key={item.id}
+                          item={item}
+                          jobId={params?.job_id}
+                          showInviteLink
+                          isActionLoading={isDeleteInvitationLoading}
+                          onCancel={deleteModalOpen}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </TabsContent>
+
+                {(["ready_for_review", "shortlisted", "closed"] as const).map(
+                  (tab) => (
+                    <TabsContent key={tab} value={tab} className="mt-0">
+                      {filteredInvitations.length === 0 ? (
+                        <EmptyState />
+                      ) : (
+                        <div className="flex flex-col gap-3">
+                          {filteredInvitations.map((item) => (
+                            <CandidateCard
+                              key={item.id}
+                              item={item}
+                              jobId={params?.job_id}
+                              isActionLoading={
+                                isUpdateInvitationStatusLoading
+                              }
+                              onStatusAction={handleStatusAction}
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </TabsContent>
+                  ),
+                )}
+              </>
+            )}
+          </Tabs>
         </div>
       </section>
 
@@ -566,22 +434,30 @@ const JobInvitePage = () => {
           }}
         >
           <DialogHeader>
-            <DialogTitle>Delete Invitation</DialogTitle>
+            <DialogTitle>Cancel Invitation</DialogTitle>
             <DialogDescription className="mt-2">
-              Are you sure you want to delete this invitation?
+              Are you sure you want to cancel this invitation for{" "}
+              {selectedCandidate?.first_name} {selectedCandidate?.last_name}?
             </DialogDescription>
           </DialogHeader>
           <DialogBody>
+            <div className="mb-4 rounded-lg border border-white/8 bg-white/3 p-3">
+              <h6 className="mb-0 text-base font-semibold md:mb-2 md:h6">
+                {selectedCandidate?.first_name} {selectedCandidate?.last_name}
+              </h6>
+              <div>{selectedCandidate?.email}</div>
+            </div>
             <div className="flex gap-3">
               <Button
                 type="button"
+                variant="destructive"
                 disabled={isDeleteInvitationLoading}
                 onClick={deleteInvitationFunction}
               >
-                {isDeleteInvitationLoading ? "Deleting..." : "Delete"}
+                {isDeleteInvitationLoading ? "Cancelling..." : "Cancel invite"}
               </Button>
               <Button
-                variant={"outline"}
+                variant="outline"
                 type="button"
                 onClick={deleteModalClose}
               >
@@ -624,7 +500,7 @@ const JobInvitePage = () => {
           </DialogHeader>
           <DialogBody>
             <div className="mb-4 rounded-lg border border-white/8 bg-white/3 p-3">
-              <h6 className="font-semibold text-base mb-0 md:mb-2 md:h6">
+              <h6 className="mb-0 text-base font-semibold md:mb-2 md:h6">
                 {selectedCandidate?.first_name} {selectedCandidate?.last_name}
               </h6>
               <div>{selectedCandidate?.email}</div>
@@ -638,32 +514,24 @@ const JobInvitePage = () => {
                   isStatusModalOpen === "rejected" ? "destructive" : "default"
                 }
               >
-                {isStatusModalOpen === "ready_for_review" ? (
-                  <>
-                    {isUpdateInvitationStatusLoading
-                      ? "Reviewing..."
-                      : "Move To Review"}
-                  </>
-                ) : isStatusModalOpen === "shortlisted" ? (
-                  <>
-                    {isUpdateInvitationStatusLoading
+                {isStatusModalOpen === "ready_for_review"
+                  ? isUpdateInvitationStatusLoading
+                    ? "Reviewing..."
+                    : "Move To Review"
+                  : isStatusModalOpen === "shortlisted"
+                    ? isUpdateInvitationStatusLoading
                       ? "Shortlisting..."
-                      : "Shortlist"}
-                  </>
-                ) : isStatusModalOpen === "rejected" ? (
-                  <>
-                    {isUpdateInvitationStatusLoading
-                      ? "Rejecting..."
-                      : "Reject"}
-                  </>
-                ) : (
-                  <>
-                    {isUpdateInvitationStatusLoading ? "Updating..." : "Update"}
-                  </>
-                )}
+                      : "Shortlist"
+                    : isStatusModalOpen === "rejected"
+                      ? isUpdateInvitationStatusLoading
+                        ? "Rejecting..."
+                        : "Reject"
+                      : isUpdateInvitationStatusLoading
+                        ? "Updating..."
+                        : "Update"}
               </Button>
               <Button
-                variant={"outline"}
+                variant="outline"
                 type="button"
                 onClick={statusModalClose}
               >
@@ -676,5 +544,16 @@ const JobInvitePage = () => {
     </>
   );
 };
+
+const EmptyState = () => (
+  <div className="rounded-xl border border-dashed border-white/10 bg-[#111a22]/70 px-6 py-16 text-center">
+    <p className="mb-1 text-lg font-medium text-slate-200">
+      No candidates found
+    </p>
+    <p className="text-sm text-slate-500">
+      Try another status filter or clear your search.
+    </p>
+  </div>
+);
 
 export default JobInvitePage;

@@ -1,11 +1,8 @@
 import { generateSafeUniqueID, generateSlug } from "../utils/job.utils.js";
-import { formatVideo } from "../utils/video.utils.js";
 
 export default function jobService(app) {
   const formatJob = async (job) => {
-    const jobId = job?.id;
-
-    const [theme, company, [job_tags]] = await Promise.all([
+    const [theme, company] = await Promise.all([
       job?.theme_id
         ? app.themeService.getTheme(job?.company_id, job?.theme_id)
         : Promise.resolve(null),
@@ -16,13 +13,10 @@ export default function jobService(app) {
           [job?.company_id],
         )
         .then(([rows]) => rows[0] || null),
-
-      app.mysql.query(`SELECT * FROM job_tags WHERE job_id = ?`, [jobId]),
     ]);
 
     const data = {
       ...job,
-      job_tags,
       theme,
       company,
     };
@@ -51,18 +45,18 @@ export default function jobService(app) {
         throw error;
       }
 
-      const uniqueID = await generateSafeUniqueID(
+      const unique_id = await generateSafeUniqueID(
         app.mysql,
         "jobs",
-        "uniqueID",
+        "unique_id",
       );
       const slug = generateSlug(title);
 
       // const [result] = await app.mysql.query(
-      //   `INSERT INTO jobs (uniqueID, slug, company_id, title, is_active, employment_type, work_mode, experience_min, experience_max, location, openings)
+      //   `INSERT INTO jobs (unique_id, slug, company_id, title, is_active, employment_type, work_mode, experience_min, experience_max, location, openings)
       //    VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)`,
       //   [
-      //     uniqueID,
+      //     unique_id,
       //     slug,
       //     companyId,
       //     title,
@@ -76,9 +70,9 @@ export default function jobService(app) {
       // );
 
       const [result] = await app.mysql.query(
-        `INSERT INTO jobs (uniqueID, slug, company_id, title, is_active)
+        `INSERT INTO jobs (unique_id, slug, company_id, title, is_active)
          VALUES (?, ?, ?, ?, 0)`,
-        [uniqueID, slug, companyId, title],
+        [unique_id, slug, companyId, title],
       );
 
       const [rows] = await app.mysql.query("SELECT * FROM jobs WHERE id = ?", [
@@ -87,16 +81,16 @@ export default function jobService(app) {
 
       return rows[0];
     },
-    getJobById: async (companyId, { id, uniqueID }) => {
-      if (!id && !uniqueID) {
-        const error = new Error("Id or uniqueId is required");
+    getJobById: async (companyId, { id, unique_id }) => {
+      if (!id && !unique_id) {
+        const error = new Error("Id or unique_id is required");
         error.statusCode = 400;
         throw error;
       }
 
       let query = `
-        SELECT * FROM jobs 
-        WHERE company_id = ? 
+        SELECT * FROM jobs
+        WHERE company_id = ?
         AND deleted_at IS NULL
       `;
       const params = [companyId];
@@ -104,9 +98,9 @@ export default function jobService(app) {
       if (id) {
         query += ` AND id = ?`;
         params.push(id);
-      } else if (uniqueID) {
-        query += ` AND uniqueID = ?`;
-        params.push(uniqueID);
+      } else if (unique_id) {
+        query += ` AND unique_id = ?`;
+        params.push(unique_id);
       }
 
       const [rows] = await app.mysql.query(query, params);
@@ -201,17 +195,8 @@ export default function jobService(app) {
 
       const jobIds = jobs.map((job) => job.id);
 
-      const [tagsRes, invitationsRes] = await Promise.all([
-        app.mysql.query(
-          `
-      SELECT *
-      FROM job_tags
-      WHERE job_id IN (?)
-      `,
-          [jobIds],
-        ),
-        app.mysql.query(
-          `
+      const [invitationsRes] = await app.mysql.query(
+        `
       SELECT
         job_id,
         status,
@@ -220,26 +205,10 @@ export default function jobService(app) {
       WHERE job_id IN (?)
       GROUP BY job_id, status
       `,
-          [jobIds],
-        ),
-      ]);
+        [jobIds],
+      );
 
-      const [allTags] = tagsRes;
-      const [allInvitations] = invitationsRes;
-
-      // -----------------------------
-      // Tags Map
-      // -----------------------------
-
-      const tagMap = {};
-
-      allTags.forEach((tag) => {
-        if (!tagMap[tag.job_id]) {
-          tagMap[tag.job_id] = [];
-        }
-
-        tagMap[tag.job_id].push(tag);
-      });
+      const allInvitations = invitationsRes;
 
       // -----------------------------
       // Invitation Counts Map
@@ -289,10 +258,7 @@ export default function jobService(app) {
       // -----------------------------
 
       const formattedJobs = jobs.map((job) => ({
-        job: {
-          ...job,
-          job_tags: tagMap[job.id] || [],
-        },
+        job,
         ...(invitationMap[job.id] || defaultCounts),
       }));
 
@@ -308,11 +274,7 @@ export default function jobService(app) {
           const jobTableAllowedFields = [
             "title",
             "description",
-            "intro_video_library_id",
-            "candidate_thinking_time",
-            "candidate_max_ans_time",
             "theme_id",
-            "question_retakes",
             "is_active",
             "employment_type",
             "work_mode",
@@ -345,10 +307,6 @@ export default function jobService(app) {
             );
           }
 
-          if (data?.tags !== undefined) {
-            await service.upsertTags(id, data.tags, conn);
-          }
-
           if (data?.questions !== undefined) {
             await service.upsertQuestions(id, data.questions, conn);
           }
@@ -356,14 +314,13 @@ export default function jobService(app) {
           const job = await service.getJobById(companyId, { id });
 
           return await formatJob(job);
-          return await job;
         } catch (err) {
           throw err;
         }
       });
     },
-    updateJobStatus: async (companyId, uniqueID) => {
-      const job = await service.getJobById(companyId, { uniqueID });
+    updateJobStatus: async (companyId, unique_id) => {
+      const job = await service.getJobById(companyId, { unique_id });
       if (!job.is_active) {
         const [[question]] = await app.mysql.query(
           `SELECT COUNT(*) as total
@@ -381,17 +338,17 @@ export default function jobService(app) {
         }
       }
       await app.mysql.query(
-        `UPDATE jobs 
-     SET is_active = NOT is_active 
-     WHERE uniqueID = ? AND company_id = ?`,
-        [uniqueID, companyId],
+        `UPDATE jobs
+     SET is_active = NOT is_active
+     WHERE unique_id = ? AND company_id = ?`,
+        [unique_id, companyId],
       );
-      return await formatJob(await service.getJobById(companyId, { uniqueID }));
+      return await formatJob(await service.getJobById(companyId, { unique_id }));
     },
-    deleteJob: async (companyId, uniqueID) => {
+    deleteJob: async (companyId, unique_id) => {
       const [existing] = await app.mysql.query(
-        `SELECT id FROM jobs WHERE uniqueID = ? AND company_id = ? AND deleted_at IS NULL`,
-        [uniqueID, companyId],
+        `SELECT id FROM jobs WHERE unique_id = ? AND company_id = ? AND deleted_at IS NULL`,
+        [unique_id, companyId],
       );
 
       if (existing.length === 0) {
@@ -401,42 +358,11 @@ export default function jobService(app) {
       }
 
       await app.mysql.query(
-        `UPDATE jobs SET deleted_at = NOW() WHERE uniqueID = ? AND company_id = ?`,
-        [uniqueID, companyId],
+        `UPDATE jobs SET deleted_at = NOW() WHERE unique_id = ? AND company_id = ?`,
+        [unique_id, companyId],
       );
 
       return true;
-    },
-    upsertTags: async (jobId, tags = [], conn) => {
-      if (!Array.isArray(tags)) return;
-      const incomingIds = [];
-
-      for (const tag of tags) {
-        if (tag?.id) {
-          incomingIds.push(tag.id);
-          await conn.query(
-            `UPDATE job_tags SET tag = ? WHERE id = ? AND job_id = ?`,
-            [tag?.tag, tag?.id, jobId],
-          );
-        } else {
-          const [res] = await conn.query(
-            `INSERT INTO job_tags (job_id, tag) VALUES (?, ?)`,
-            [jobId, tag?.tag],
-          );
-          incomingIds.push(res.insertId);
-        }
-      }
-
-      // 🧹 delete removed tags
-      if (incomingIds.length) {
-        await conn.query(
-          `DELETE FROM job_tags WHERE job_id = ? AND id NOT IN (${incomingIds.map(() => "?").join(",")})`,
-          [jobId, ...incomingIds],
-        );
-      } else {
-        // if empty array → delete all
-        await conn.query(`DELETE FROM job_tags WHERE job_id = ?`, [jobId]);
-      }
     },
     upsertQuestions: async (jobId, questions = [], conn) => {
       if (!Array.isArray(questions)) return;
@@ -446,10 +372,9 @@ export default function jobService(app) {
           incomingIds.push(q.id);
           await conn.query(
             `UPDATE job_questions 
-         SET video_library_id = ?, question = ?, question_explanation = ?, sort = ?
+         SET question = ?, question_explanation = ?, sort = ?
          WHERE id = ? AND job_id = ?`,
             [
-              q.video_library_id,
               q.question,
               q.question_explanation,
               q.sort,
@@ -460,11 +385,10 @@ export default function jobService(app) {
         } else {
           const [res] = await conn.query(
             `INSERT INTO job_questions 
-         (job_id, video_library_id, question, question_explanation, sort)
-         VALUES (?, ?, ?, ?, ?)`,
+         (job_id, question, question_explanation, sort)
+         VALUES (?, ?, ?, ?)`,
             [
               jobId,
-              q.video_library_id,
               q.question,
               q.question_explanation,
               q.sort,
@@ -482,22 +406,6 @@ export default function jobService(app) {
       } else {
         await conn.query(`DELETE FROM job_questions WHERE job_id = ?`, [jobId]);
       }
-    },
-    deleteTagById: async (companyId, tagId) => {
-      const [existing] = await app.mysql.query(
-        `SELECT id FROM job_tags WHERE id = ?`,
-        [tagId],
-      );
-
-      if (existing.length === 0) {
-        const error = new Error("Tag not found");
-        error.statusCode = 404;
-        throw error;
-      }
-
-      await app.mysql.query(`DELETE FROM job_tags WHERE id = ?`, [tagId]);
-
-      return true;
     },
     deleteQuestionById: async (companyId, questionId) => {
       const [existing] = await app.mysql.query(
@@ -517,13 +425,13 @@ export default function jobService(app) {
 
       return true;
     },
-    getJobQuestions: async (companyId, uniqueID) => {
+    getJobQuestions: async (companyId, unique_id) => {
       const [rows] = await app.mysql.query(
         `SELECT jq.* 
           FROM job_questions jq
           JOIN jobs j ON jq.job_id = j.id
-          WHERE j.uniqueID = ?`,
-        [uniqueID],
+          WHERE j.unique_id = ?`,
+        [unique_id],
       );
       return rows;
     },

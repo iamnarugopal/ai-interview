@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useDispatch } from "react-redux";
 import { SubmitHandler, useForm } from "react-hook-form";
@@ -21,9 +20,9 @@ import { BsSoundwave } from "react-icons/bs";
 import { Button } from "@/components/ui/button";
 import { AppDispatch } from "@/store/store";
 import { setDevices } from "@/store/reducers/common";
-import { useCandidateRecorder } from "@/app/(interview)/candidate/interviews/[unique_id]/record/hooks/useCandidateRecorder";
 import { useGetCandidateInviteJobDetailQuery } from "@/services/candidate";
 import { useMediaRecorderCore } from "@/hooks/useMediaRecorderCore";
+import InterviewJobHeader from "@/components/templates/frontend/interview/InterviewJobHeader";
 
 interface DeviceCheckProps {
   params: Promise<{
@@ -304,26 +303,21 @@ const DeviceCheck = ({ params }: DeviceCheckProps) => {
   };
 
   return (
-    <section className="relative min-h-svh overflow-hidden bg-[#0b1218] py-10 text-[#e8eef2]">
+    <section className="relative min-h-svh overflow-hidden bg-[#0b1218] text-[#e8eef2]">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(56,110,140,0.16),transparent_55%)]"
       />
 
-      <div className="relative container">
-        {/* Header */}
+      <InterviewJobHeader
+        job={jobDetail?.data?.jobDetail}
+        expiryDate={jobDetail?.data?.invitationDetail?.expiry_date}
+        backHref={`/candidate/interviews/${unique_id}`}
+      />
 
+      <div className="relative container py-10">
         <div className="mb-8 text-center">
-          <Image
-            src={jobDetail?.data?.jobDetail?.theme?.logo || "/images/logo-white.svg"}
-            width={180}
-            height={60}
-            alt="Company logo"
-            priority
-            className="mx-auto max-h-14 w-auto object-contain"
-          />
-
-          <h1 className="mt-6 text-2xl font-semibold tracking-tight text-slate-50">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-50">
             Device check
           </h1>
 

@@ -13,9 +13,9 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
         className={cn(
           `${
             type === "file"
-              ? "p-0 file:h-full file:bg-gray-100 hover:file:bg-gray-200 file:mr-3 file:px-3 file:py-1 file:text-black file:border-0 file:text-sm file:font-medium"
+              ? "p-0 file:mr-3 file:h-full file:border-0 file:bg-muted file:px-3 file:py-1 file:text-sm file:font-medium file:text-foreground hover:file:bg-secondary"
               : "px-3 py-1"
-          } flex h-10 w-full border border-input rounded-md  bg-transparent  transition-colors  placeholder:text-gray-400 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 focus:border-primary read-only:bg-gray-50`,
+          } flex h-10 w-full rounded-md border border-input bg-transparent transition-colors placeholder:text-muted-foreground focus-visible:outline-hidden focus:border-primary disabled:cursor-not-allowed disabled:bg-muted/50 disabled:opacity-50 read-only:cursor-default read-only:bg-muted/50 read-only:text-muted-foreground`,
           className
         )}
         ref={ref}

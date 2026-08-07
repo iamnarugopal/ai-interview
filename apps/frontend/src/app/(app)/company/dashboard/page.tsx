@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { BsBriefcase, BsCameraVideo } from "react-icons/bs";
+import { BsBriefcase, BsPeople } from "react-icons/bs";
 import { MdOutlineColorLens } from "react-icons/md";
 import { ArrowUpRight } from "lucide-react";
 import { useGetDashboardDataQuery } from "@/services/company";
@@ -22,12 +22,12 @@ const Dashboard = () => {
       index: "01",
     },
     {
-      title: "Video Library",
-      count: dashboardData?.data?.videos_count || 0,
-      subtitle: "Intro videos, question banks, and media.",
-      button: "Open library",
-      icon: BsCameraVideo,
-      href: "/company/videos",
+      title: "Candidates",
+      count: dashboardData?.data?.candidates_count || 0,
+      subtitle: "Invites, reviews, and hiring decisions.",
+      button: "View candidates",
+      icon: BsPeople,
+      href: "/company/candidates",
       index: "02",
     },
     {
@@ -62,8 +62,8 @@ const Dashboard = () => {
             {firstName ? `Welcome back, ${firstName}` : "Welcome back"}
           </h1>
           <p className="max-w-xl text-sm leading-relaxed text-slate-400 md:text-base">
-            Monitor hiring activity and move between jobs, media, and branding
-            from one surface.
+            Monitor hiring activity and move between jobs, candidates, and
+            branding from one surface.
           </p>
         </header>
 
@@ -75,7 +75,7 @@ const Dashboard = () => {
               <Link
                 key={card.title}
                 href={card.href}
-                className="group relative flex flex-col overflow-hidden rounded-xl border border-white/8 bg-[#111a22]/80 p-6 backdrop-blur-sm transition-[border-color,background-color,transform] duration-300 hover:-translate-y-0.5 hover:border-white/15 hover:bg-[#15202a] lg:p-7"
+                className="group relative flex flex-col overflow-hidden rounded-xl border border-white/8 bg-[#111a22]/80 p-6 backdrop-blur-xs transition-[border-color,background-color,transform] duration-300 hover:-translate-y-0.5 hover:border-white/15 hover:bg-[#15202a] lg:p-7"
               >
                 <div
                   aria-hidden

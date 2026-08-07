@@ -1,7 +1,8 @@
 import { Country } from "./common";
 import { Company } from "./company";
-import { CandidateInvitation, Invitation } from "./invitation";
-import { JobProps, JobWithInvitationCountProps } from "./job";
+import { Invitation } from "./invitation";
+import { JobProps } from "./job";
+import { ThemeProps } from "./theme";
 
 export interface BaseUser {
   id: number;
@@ -48,9 +49,14 @@ export interface DecreaseRetakeResponse {
 export type VideoStatus =
   "loading" | "loaded" | "watching" | "playing" | "pause" | "completed";
 
+export type CandidateDashboardJob = Omit<JobProps, "job_questions" | "theme" | "company"> & {
+  theme: ThemeProps | null;
+  company: Pick<Company, "id" | "first_name" | "last_name" | "organization_name" | "email"> | null;
+};
+
 export interface CandidateDashboardJobDataResponse {
   invite: Invitation;
-  job: CandidateInvitation;
+  job: CandidateDashboardJob;
   resumeSession: {
     uniqueId: string;
     startedAt: string;

@@ -186,5 +186,143 @@ export default fp(async (app) => {
     });
   };
 
-  app.decorate("cloudinary", { upload, update, destroy });
+  /** public_id "a/b/c" → overlay "video:a:b:c" */
+  const toVideoOverlay = (publicId) =>
+    `video:${String(publicId).replace(/\//g, ":")}`;
+
+  /**
+   * Build a Cloudinary URL that splices chunk videos in order.
+   * First id is the base; remaining ids are appended via fl_splice.
+   */
+  const buildConcatenateUrl = (chunkPublicIds, options = {}) => {
+    if (!chunkPublicIds?.length) return null;
+
+    const width = options.width ?? 1280;
+    const height = options.height ?? 720;
+    const [base, ...rest] = chunkPublicIds;
+
+    if (!rest.length) {
+      return cloudinary.url(base, {
+        resource_type: "video",
+        secure: true,
+      });
+    }
+
+    const transformation = [
+      { width, height, crop: "fill" },
+      ...rest.flatMap((id) => [
+        { flags: "splice", overlay: toVideoOverlay(id) },
+        { width, height, crop: "fill" },
+        { flags: "layer_apply" },
+      ]),
+    ];
+
+    return cloudinary.url(base, {
+      resource_type: "video",
+      secure: true,
+      transformation,
+    });
+  };
+
+  const uploadFromUrl = async (sourceUrl, folder, options = {}) => {
+    const {
+      resource_type = "video",
+      eager_thumb = true,
+      ...extraOptions
+    } = options;
+
+    const result = await cloudinary.uploader.upload(sourceUrl, {
+      folder: `ai-interview/${folder}`,
+      resource_type,
+      ...buildEagerOptions(eager_thumb, resource_type, null),
+      ...extraOptions,
+    });
+
+    return buildResult(result);
+  };
+
+  /**
+   * Concatenate many chunks safely (batches to avoid URL length limits),
+   * then store the result as a durable Cloudinary asset.
+   */
+  const concatenateVideos = async (chunkPublicIds, folder, options = {}) => {
+    const {
+      public_id = "final",
+      batchSize = 15,
+      width = 1280,
+      height = 720,
+      eager_thumb = true,
+    } = options;
+
+    if (!chunkPublicIds?.length) {
+      throw new Error("No video chunks to concatenate");
+    }
+
+    if (chunkPublicIds.length === 1) {
+      const sourceUrl = buildConcatenateUrl(chunkPublicIds, { width, height });
+      return uploadFromUrl(sourceUrl, folder, {
+        public_id,
+        overwrite: true,
+        invalidate: true,
+        eager_thumb,
+      });
+    }
+
+    let currentIds = [...chunkPublicIds];
+    let pass = 0;
+    const intermediateIds = [];
+
+    while (currentIds.length > batchSize) {
+      const nextIds = [];
+
+      for (let i = 0; i < currentIds.length; i += batchSize) {
+        const batch = currentIds.slice(i, i + batchSize);
+
+        if (batch.length === 1) {
+          nextIds.push(batch[0]);
+          continue;
+        }
+
+        const concatUrl = buildConcatenateUrl(batch, { width, height });
+        const intermediatePublicId = `${public_id}_tmp_${pass}_${String(i).padStart(3, "0")}`;
+
+        const uploaded = await uploadFromUrl(concatUrl, folder, {
+          public_id: intermediatePublicId,
+          overwrite: true,
+          invalidate: true,
+          eager_thumb: false,
+        });
+
+        intermediateIds.push(uploaded.public_id);
+        nextIds.push(uploaded.public_id);
+      }
+
+      currentIds = nextIds;
+      pass += 1;
+    }
+
+    const finalUrl = buildConcatenateUrl(currentIds, { width, height });
+    const final = await uploadFromUrl(finalUrl, folder, {
+      public_id,
+      overwrite: true,
+      invalidate: true,
+      eager_thumb,
+    });
+
+    // Best-effort cleanup of intermediate concat assets
+    await Promise.allSettled(
+      intermediateIds.map((id) => destroy(id, "video")),
+    );
+
+    return final;
+  };
+
+  app.decorate("cloudinary", {
+    upload,
+    update,
+    destroy,
+    buildConcatenateUrl,
+    uploadFromUrl,
+    concatenateVideos,
+  });
 });

@@ -2,7 +2,6 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import Image from "next/image";
 import Link from "next/link";
 import { useForm, SubmitHandler, Controller } from "react-hook-form";
 import { toast } from "react-toastify";
@@ -30,7 +29,7 @@ interface FormInputs {
 const Signup = () => {
   const { executeRecaptcha } = useGoogleReCaptcha();
   const { data: phoneCodeList } = useGetCountriesQuery();
-  const [signup, { isLoading, error }] = useCandidateSignupMutation();
+  const [signup, { isLoading }] = useCandidateSignupMutation();
   const router = useRouter();
   const {
     register,
@@ -70,37 +69,30 @@ const Signup = () => {
       toast.error(errorMessage);
     }
   };
-  return (
-    <div className="w-full max-w-xl">
-      <div className="mb-8 lg:hidden">
-        <Image
-          src="/images/logo.svg"
-          width={160}
-          height={38}
-          alt="Candenix"
-          priority
-        />
-      </div>
 
+  return (
+    <div>
       <div className="mb-8">
-        <span className="text-xs tracking-[0.2em] text-primary">
-          CREATE ACCOUNT
-        </span>
-        <h2 className="font-display text-2xl text-[#0B0C0E] mt-1 uppercase">
-          Join Candenix
-        </h2>
+        <p className="mb-2 text-xs font-semibold tracking-[0.18em] text-primary uppercase">
+          Candidate
+        </p>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground md:text-[1.75rem]">
+          Create your account
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Join Candenix to complete interviews and track invitations.
+        </p>
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)}>
-        <div className="flex flex-col -m-2 sm:flex-wrap sm:flex-row">
-          <div className="w-full sm:w-1/2 p-2">
-            <Label className="font-mono text-[11px] tracking-widest text-[#6B6D70] mb-1.5 block uppercase">
-              First Name<span className="text-destructive">*</span>
+        <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap">
+          <div className="w-full sm:w-[calc(50%-0.5rem)]">
+            <Label className="mb-1.5 block">
+              First name<span className="text-destructive">*</span>
             </Label>
             <Input
               type="text"
-              placeholder="Full Name"
-              className="border-0 border-b-2 border-[#E8E6E1] rounded-none px-0 focus-visible:ring-0 focus-visible:border-[#0B0C0E] bg-transparent"
+              placeholder="First name"
               {...register("first_name", {
                 required: "Full name is required",
               })}
@@ -110,14 +102,13 @@ const Signup = () => {
                 <div className="form-error">{errors.first_name.message}</div>
               )}
           </div>
-          <div className="w-full sm:w-1/2 p-2">
-            <Label className="font-mono text-[11px] tracking-widest text-[#6B6D70] mb-1.5 block uppercase">
-              Last Name<span className="text-destructive">*</span>
+          <div className="w-full sm:w-[calc(50%-0.5rem)] sm:ml-auto">
+            <Label className="mb-1.5 block">
+              Last name<span className="text-destructive">*</span>
             </Label>
             <Input
               type="text"
-              placeholder="Last Name"
-              className="border-0 border-b-2 border-[#E8E6E1] rounded-none px-0 focus-visible:ring-0 focus-visible:border-[#0B0C0E] bg-transparent"
+              placeholder="Last name"
               {...register("last_name", {
                 required: "Last name is required",
               })}
@@ -127,14 +118,13 @@ const Signup = () => {
                 <div className="form-error">{errors.last_name.message}</div>
               )}
           </div>
-          <div className="w-full p-2">
-            <Label className="font-mono text-[11px] tracking-widest text-[#6B6D70] mb-1.5 block uppercase">
+          <div className="w-full">
+            <Label className="mb-1.5 block">
               Email<span className="text-destructive">*</span>
             </Label>
             <Input
               type="email"
               placeholder="Email"
-              className="border-0 border-b-2 border-[#E8E6E1] rounded-none px-0 focus-visible:ring-0 focus-visible:border-[#0B0C0E] bg-transparent"
               {...register("email", {
                 required: "Email is required",
               })}
@@ -143,14 +133,13 @@ const Signup = () => {
               <div className="form-error">{errors.email.message}</div>
             )}
           </div>
-          <div className="w-full sm:w-1/2 p-2">
-            <Label className="font-mono text-[11px] tracking-widest text-[#6B6D70] mb-1.5 block uppercase">
+          <div className="w-full sm:w-[calc(50%-0.5rem)]">
+            <Label className="mb-1.5 block">
               Password<span className="text-destructive">*</span>
             </Label>
             <Input
               type="password"
               placeholder="Password"
-              className="border-0 border-b-2 border-[#E8E6E1] rounded-none px-0 focus-visible:ring-0 focus-visible:border-[#0B0C0E] bg-transparent"
               {...register("password", {
                 required: "Password is required",
                 minLength: {
@@ -164,14 +153,13 @@ const Signup = () => {
               <div className="form-error">{errors.password.message}</div>
             )}
           </div>
-          <div className="w-full sm:w-1/2 p-2">
-            <Label className="font-mono text-[11px] tracking-widest text-[#6B6D70] mb-1.5 block uppercase">
-              Confirm Password<span className="text-destructive">*</span>
+          <div className="w-full sm:w-[calc(50%-0.5rem)] sm:ml-auto">
+            <Label className="mb-1.5 block">
+              Confirm password<span className="text-destructive">*</span>
             </Label>
             <Input
               type="password"
-              placeholder="Confirm Password"
-              className="border-0 border-b-2 border-[#E8E6E1] rounded-none px-0 focus-visible:ring-0 focus-visible:border-[#0B0C0E] bg-transparent"
+              placeholder="Confirm password"
               {...register("confirm_password", {
                 required: "Confirm password is required",
                 minLength: {
@@ -189,9 +177,9 @@ const Signup = () => {
                 </div>
               )}
           </div>
-          <div className="w-full sm:w-1/2 p-2">
-            <Label className="font-mono text-[11px] tracking-widest text-[#6B6D70] mb-1.5 block uppercase">
-              Phone Code<span className="text-destructive">*</span>
+          <div className="w-full sm:w-[calc(50%-0.5rem)]">
+            <Label className="mb-1.5 block">
+              Phone code<span className="text-destructive">*</span>
             </Label>
             <Controller
               control={control}
@@ -201,26 +189,9 @@ const Signup = () => {
                 <ReactSelect
                   {...field}
                   options={phoneCodeList}
-                  placeholder="Phone Code"
+                  placeholder="Phone code"
                   instanceId="phone_code"
                   onChange={field.onChange}
-                  isBottomBorderOnly
-                  styles={{
-                    control: (baseStyles, state) => ({
-                      ...baseStyles,
-                      backgroundColor: "transparent",
-                      boxShadow: "none",
-                      border: "none",
-                      borderRadius: 0,
-                      borderBottom: state.isFocused
-                        ? "2px solid #000"
-                        : "2px solid var(--input)",
-                      "&:hover": {
-                        borderColor: "none",
-                      },
-                      minHeight: "40px",
-                    }),
-                  }}
                 />
               )}
             />
@@ -229,14 +200,13 @@ const Signup = () => {
                 <div className="form-error">{errors.phone_code.message}</div>
               )}
           </div>
-          <div className="w-full sm:w-1/2 p-2">
-            <Label className="font-mono text-[11px] tracking-widest text-[#6B6D70] mb-1.5 block uppercase">
-              Phone Number<span className="text-destructive">*</span>
+          <div className="w-full sm:w-[calc(50%-0.5rem)] sm:ml-auto">
+            <Label className="mb-1.5 block">
+              Phone number<span className="text-destructive">*</span>
             </Label>
             <Input
               type="text"
-              className="border-0 border-b-2 border-[#E8E6E1] rounded-none px-0 focus-visible:ring-0 focus-visible:border-[#0B0C0E] bg-transparent"
-              placeholder="Phone Number"
+              placeholder="Phone number"
               {...register("phone_number", {
                 required: "Phone number is required",
                 pattern: {
@@ -251,32 +221,30 @@ const Signup = () => {
               )}
           </div>
 
-          <div className="text-center p-2 w-full">
+          <div className="w-full pt-1">
             <Button
               type="submit"
               size="lg"
-              className="w-full rounded-none text-xs tracking-widest uppercase"
+              className="w-full"
               disabled={isLoading}
             >
-              {isLoading ? "Signing up..." : "Signup"}
+              {isLoading ? "Creating account..." : "Create account"}
             </Button>
           </div>
-          <div className="w-full p-2">
-            <div className="relative text-center overflow-hidden">
-              <span className="relative font-mono text-[11px] tracking-widest text-[#6B6D70] after:content-[''] after:w-96 after:bg-[#E8E6E1] after:h-px after:block after:absolute after:right-full after:mr-5 after:top-1/2 before:content-[''] before:w-96 before:bg-[#E8E6E1] before:h-px before:block before:absolute before:left-full before:ml-5 before:top-1/2">
-                OR
-              </span>
-            </div>
+          <div className="relative w-full overflow-hidden text-center text-sm text-muted-foreground">
+            <span className="relative after:absolute after:top-1/2 after:right-full after:mr-5 after:block after:h-px after:w-96 after:bg-border after:content-[''] before:absolute before:top-1/2 before:left-full before:ml-5 before:block before:h-px before:w-96 before:bg-border before:content-['']">
+              or
+            </span>
           </div>
-          <div className="w-full p-2 text-center text-sm text-[#6B6D70]">
+          <p className="w-full text-center text-sm text-muted-foreground">
             Already have an account?{" "}
             <Link
-              className="text-primary font-semibold underline decoration-primary underline-offset-4"
+              className="font-semibold text-primary hover:underline"
               href="/candidate/login"
             >
-              Login
+              Sign in
             </Link>
-          </div>
+          </p>
         </div>
       </form>
     </div>

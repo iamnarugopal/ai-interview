@@ -3,7 +3,6 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useForm, SubmitHandler, Controller } from "react-hook-form";
@@ -36,7 +35,7 @@ const Login = () => {
       isRemember: false,
     },
   });
-  const [resendVerification, { isLoading: isResendLoading, error }] =
+  const [resendVerification, { isLoading: isResendLoading }] =
     useResendVerificationMutation();
   const [isLoading, setIsLoading] = useState(false);
   const [isEmailVerifyPending, setIsEmailVerifyPending] =
@@ -106,32 +105,28 @@ const Login = () => {
   }, [searchParams, pathname, router]);
 
   return (
-    <div className="bg-white rounded-lg shadow-2xl p-5 sm:p-10">
-      <div className="mb-10">
-        <Image
-          src="/images/logo.svg"
-          width={280}
-          height={65}
-          alt="Logo"
-          priority
-          className="mx-auto"
-        />
-      </div>
-
-      <div className="mb-4 text-center font-bold">
-        <h6>Company Login</h6>
+    <div>
+      <div className="mb-8">
+        <p className="mb-2 text-xs font-semibold tracking-[0.18em] text-primary uppercase">
+          Company
+        </p>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground md:text-[1.75rem]">
+          Welcome back
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Sign in to manage interviews and candidates.
+        </p>
       </div>
 
       {isEmailVerifyPending && (
-        <div className="bg-red-600/10 p-4 rounded-md mb-3">
-          <p className="text-xs mb-2">
+        <div className="mb-6 rounded-md border border-destructive/20 bg-destructive/10 p-4">
+          <p className="mb-2 text-xs text-foreground">
             To access your account you need to verify your email address:
           </p>
           <Button
             type="button"
-            variant={"destructive"}
-            size={"sm"}
-            className="text-sm w-auto inline"
+            variant="destructive"
+            size="sm"
             onClick={handleResendVerificationEmail}
             disabled={isResendLoading}
           >
@@ -143,10 +138,10 @@ const Login = () => {
       <form onSubmit={handleSubmit(onSubmit)}>
         <div className="flex flex-col gap-5">
           <div>
-            <Label>Email</Label>
+            <Label className="mb-1.5 block">Email</Label>
             <Input
               type="email"
-              placeholder="Email"
+              placeholder="you@company.com"
               {...register("email", {
                 required: "Email is required",
               })}
@@ -156,7 +151,7 @@ const Login = () => {
             )}
           </div>
           <div>
-            <Label>Password</Label>
+            <Label className="mb-1.5 block">Password</Label>
             <Input
               type="password"
               placeholder="Password"
@@ -168,7 +163,7 @@ const Login = () => {
               <div className="form-error">{errors.password.message}</div>
             )}
           </div>
-          <div className="flex justify-between">
+          <div className="flex items-center justify-between gap-3">
             <div className="flex items-center space-x-2">
               <Controller
                 control={control}
@@ -183,38 +178,32 @@ const Login = () => {
               />
               <label
                 htmlFor="rememberme"
-                className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                className="text-sm leading-none font-medium text-muted-foreground peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
               >
-                Remember Me
+                Remember me
               </label>
             </div>
-            <div>
-              <Link className="text-primary" href="/company/forgot-password">
-                Forgot Password?
-              </Link>
-            </div>
-          </div>
-          <div className="text-center">
-            <Button
-              type="submit"
-              size="lg"
-              className="w-full"
-              disabled={isLoading}
+            <Link
+              className="text-sm font-medium text-primary hover:underline"
+              href="/company/forgot-password"
             >
-              {isLoading ? "Logging..." : "Login"}
-            </Button>
-          </div>
-          <div className="relative text-center overflow-hidden">
-            <span className="relative after:content-[''] after:w-96 after:bg-gray-200 after:h-px after:block after:absolute after:right-full after:mr-5 after:top-1/2  before:content-[''] before:w-96 before:bg-gray-200 before:h-px before:block before:absolute before:left-full before:ml-5 before:top-1/2">
-              Or
-            </span>
-          </div>
-          <div className="text-center text-sm">
-            Don't have an account?{" "}
-            <Link className="text-primary font-bold" href="/company/signup">
-              Signup
+              Forgot password?
             </Link>
           </div>
+          <Button type="submit" size="lg" className="w-full" disabled={isLoading}>
+            {isLoading ? "Signing in..." : "Sign in"}
+          </Button>
+          <div className="relative overflow-hidden text-center text-sm text-muted-foreground">
+            <span className="relative after:absolute after:top-1/2 after:right-full after:mr-5 after:block after:h-px after:w-96 after:bg-border after:content-[''] before:absolute before:top-1/2 before:left-full before:ml-5 before:block before:h-px before:w-96 before:bg-border before:content-['']">
+              or
+            </span>
+          </div>
+          <p className="text-center text-sm text-muted-foreground">
+            Don&apos;t have an account?{" "}
+            <Link className="font-semibold text-primary hover:underline" href="/company/signup">
+              Sign up
+            </Link>
+          </p>
         </div>
       </form>
     </div>

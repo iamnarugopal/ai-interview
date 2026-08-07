@@ -73,9 +73,6 @@ ${job?.experience_min ?? "Not provided"} - ${
           job?.experience_max ?? "Not provided"
         } years
 
-Job Tags / Skills:
-${formatSkills(job?.job_tags)}
-
 --------------------------------
 PREVIOUS INTERVIEW HISTORY
 --------------------------------
@@ -250,9 +247,6 @@ ${job.title}
 Description:
 ${job.description}
 
-Required Skills:
-${formatSkills(job.job_tags)}
-
 Experience:
 ${job.experience_min} - ${job.experience_max} years
 
@@ -333,38 +327,6 @@ no_hire
   };
 
   return service;
-}
-
-/**
- * Convert job tags into prompt-friendly text.
- */
-function formatSkills(jobTags) {
-  if (!jobTags) {
-    return "Not provided";
-  }
-
-  if (Array.isArray(jobTags)) {
-    if (!jobTags.length) {
-      return "Not provided";
-    }
-
-    return jobTags
-      .map((tag) => {
-        if (typeof tag === "string") {
-          return tag;
-        }
-
-        return tag?.name || tag?.title || tag?.label || "";
-      })
-      .filter(Boolean)
-      .join(", ");
-  }
-
-  if (typeof jobTags === "string") {
-    return jobTags;
-  }
-
-  return "Not provided";
 }
 
 /**

@@ -25,9 +25,9 @@ export default function jobController(app) {
       });
     },
     getJobById: async (req, reply) => {
-      const { uniqueID } = req.params;
+      const { unique_id } = req.params;
       const companyId = req.user.id;
-      const job = await app.jobService.getJobById(companyId, { uniqueID });
+      const job = await app.jobService.getJobById(companyId, { unique_id });
       return reply.send({
         data: job,
       });
@@ -43,9 +43,9 @@ export default function jobController(app) {
       });
     },
     updateJobStatus: async (req, reply) => {
-      const { uniqueID } = req.params;
+      const { unique_id } = req.params;
       const companyId = req.user.id;
-      const job = await app.jobService.updateJobStatus(companyId, uniqueID);
+      const job = await app.jobService.updateJobStatus(companyId, unique_id);
       return reply.send({
         data: job,
         message:
@@ -55,19 +55,11 @@ export default function jobController(app) {
       });
     },
     deleteJob: async (req, reply) => {
-      const { uniqueID } = req.params;
+      const { unique_id } = req.params;
       const companyId = req.user.id;
-      await app.jobService.deleteJob(companyId, uniqueID);
+      await app.jobService.deleteJob(companyId, unique_id);
       return reply.send({
         message: "Job deleted successfully!",
-      });
-    },
-    deleteTagById: async (req, reply) => {
-      const { id } = req.params;
-      const companyId = req.user.id;
-      await app.jobService.deleteTagById(companyId, id);
-      return reply.send({
-        message: "Tag deleted successfully!",
       });
     },
     deleteQuestionById: async (req, reply) => {
@@ -79,11 +71,11 @@ export default function jobController(app) {
       });
     },
     getJobQuestionById: async (req, reply) => {
-      const { uniqueID } = req.params;
+      const { unique_id } = req.params;
       const companyId = req.user.id;
       const questions = await app.jobService.getJobQuestions(
         companyId,
-        uniqueID,
+        unique_id,
       );
       return reply.send({
         data: questions,

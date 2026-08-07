@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   FaBriefcase,
+  FaBuilding,
   FaCalendarCheck,
   FaClock,
   FaLocationDot,
@@ -12,6 +13,7 @@ import {
   FaRotateRight,
   FaUserClock,
 } from "react-icons/fa6";
+import Image from "next/image";
 import Link from "next/link";
 import { CandidateDashboardJobDataResponse } from "@/types/candidate";
 import { ArrowUpRight } from "lucide-react";
@@ -47,22 +49,24 @@ export function InterviewCard({
 }) {
   const job = data?.job;
   const isOngoing = Boolean(data?.resumeSession);
-  const interviewHref = `/candidate/interviews/${data?.invite?.uniqueId}`;
+  const interviewHref = `/candidate/interviews/${data?.invite?.unique_id}`;
+  const themeLogo = job?.theme?.logo?.trim() || null;
+  const companyName =
+    job?.theme?.company_name?.trim() ||
+    job?.company?.organization_name?.trim() ||
+    null;
 
   const meta = [
     {
       icon: FaBriefcase,
-      label: "Type",
       value: formatLabel(job?.employment_type),
     },
     {
       icon: FaLaptop,
-      label: "Mode",
       value: formatLabel(job?.work_mode),
     },
     {
       icon: FaUserClock,
-      label: "Experience",
       value:
         job?.experience_min != null && job?.experience_max != null
           ? `${job.experience_min}–${job.experience_max} yrs`
@@ -70,32 +74,41 @@ export function InterviewCard({
     },
     {
       icon: FaLocationDot,
-      label: "Location",
-      value: job?.location || "Remote / not set",
+      value: job?.location || "Remote",
     },
   ];
 
   return (
     <article
-      className={`group relative overflow-hidden rounded-xl border transition-[border-color,background-color,transform] duration-300 ${
+      className={`group relative overflow-hidden rounded-xl border transition-[border-color,background-color] duration-200 ${
         isOngoing
           ? "border-white/15 bg-[#15202a]"
           : "border-white/8 bg-[#111a22]/90 hover:border-white/15 hover:bg-[#15202a]"
-      } hover:-translate-y-0.5`}
+      }`}
     >
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-slate-400/40 to-transparent opacity-60 transition-opacity duration-300 group-hover:opacity-100"
-      />
-
-      <div className="relative flex flex-col gap-6 p-5 lg:flex-row lg:items-stretch lg:justify-between lg:gap-8 lg:p-6">
+      <div className="relative flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
         <div className="min-w-0 flex-1">
-          <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+          <div className="mb-3 flex min-w-0 items-center gap-3">
+            <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-md border border-white/10 bg-white/5 sm:size-12">
+              {themeLogo ? (
+                <Image
+                  src={themeLogo}
+                  alt={companyName || "Company logo"}
+                  width={48}
+                  height={48}
+                  className="size-8 object-contain sm:size-9"
+                />
+              ) : (
+                <FaBuilding className="size-5 text-slate-400" />
+              )}
+            </div>
             <div className="min-w-0">
-              <p className="mb-2 text-[11px] font-medium tracking-[0.2em] text-slate-500 uppercase">
-                Invitation
-              </p>
-              <h2 className="text-xl leading-tight font-semibold tracking-tight text-slate-50 lg:text-2xl">
+              {companyName && (
+                <p className="truncate text-xs font-medium text-slate-400">
+                  {companyName}
+                </p>
+              )}
+              <h2 className="truncate text-base font-semibold tracking-tight text-slate-50 sm:text-lg">
                 <Link
                   href={interviewHref}
                   className="transition-colors hover:text-slate-200"
@@ -104,92 +117,65 @@ export function InterviewCard({
                 </Link>
               </h2>
             </div>
-
-            {isOngoing ? (
-              <Badge
-                variant="outline"
-                className="gap-1.5 border-white/15 bg-white/5 px-2.5 py-1 text-[11px] tracking-wide text-slate-200 uppercase"
-              >
-                <span className="relative flex size-1.5">
-                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-slate-300 opacity-50" />
-                  <span className="relative inline-flex size-1.5 rounded-full bg-slate-300" />
-                </span>
-                In progress
-              </Badge>
-            ) : (
-              <Badge
-                variant="outline"
-                className="border-white/10 bg-white/5 px-2.5 py-1 text-[11px] tracking-wide text-slate-400 uppercase"
-              >
-                Available
-              </Badge>
-            )}
           </div>
 
-          <div className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {meta.map((item) => {
+          <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-400">
+            {meta.map((item, index) => {
               const Icon = item.icon;
               return (
-                <div
-                  key={item.label}
-                  className="rounded-lg border border-white/8 bg-white/2 px-3 py-2.5"
+                <span
+                  key={index}
+                  className="inline-flex max-w-full items-center gap-1.5 capitalize"
                 >
-                  <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-medium tracking-[0.14em] text-slate-500 uppercase">
-                    <Icon className="size-3" />
-                    {item.label}
-                  </div>
-                  <p className="truncate text-sm capitalize text-slate-200">
-                    {item.value}
-                  </p>
-                </div>
+                  <Icon className="size-3 shrink-0 text-slate-500" />
+                  <span className="truncate text-slate-300">{item.value}</span>
+                </span>
               );
             })}
           </div>
 
-          <div className="flex flex-wrap gap-5 border-t border-white/6 pt-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
             {isOngoing ? (
-              <div className="flex items-start gap-2.5">
-                <FaClock className="mt-0.5 size-3.5 text-slate-500" />
-                <div>
-                  <p className="text-[10px] font-medium tracking-[0.16em] text-slate-500 uppercase">
-                    Started
-                  </p>
-                  <p className="mt-1 text-sm text-slate-200">
-                    {formatDateTime(data.resumeSession?.startedAt)}
-                  </p>
-                </div>
-              </div>
+              <span className="inline-flex items-center gap-1.5">
+                <FaClock className="size-3" />
+                Started {formatDateTime(data.resumeSession?.startedAt)}
+              </span>
             ) : (
               <>
-                <div className="flex items-start gap-2.5">
-                  <FaCalendarCheck className="mt-0.5 size-3.5 text-slate-500" />
-                  <div>
-                    <p className="text-[10px] font-medium tracking-[0.16em] text-slate-500 uppercase">
-                      Invited
-                    </p>
-                    <p className="mt-1 text-sm text-slate-200">
-                      {formatDate(data?.invite?.created_at)}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-2.5">
-                  <FaClock className="mt-0.5 size-3.5 text-slate-500" />
-                  <div>
-                    <p className="text-[10px] font-medium tracking-[0.16em] text-slate-500 uppercase">
-                      Expires
-                    </p>
-                    <p className="mt-1 text-sm text-slate-200">
-                      {formatDate(data?.invite?.expiry_date)}
-                    </p>
-                  </div>
-                </div>
+                <span className="inline-flex items-center gap-1.5">
+                  <FaCalendarCheck className="size-3" />
+                  Invited {formatDate(data?.invite?.created_at)}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <FaClock className="size-3" />
+                  Expires {formatDate(data?.invite?.expiry_date)}
+                </span>
               </>
             )}
           </div>
         </div>
 
-        <div className="flex shrink-0 flex-col justify-end border-t border-white/6 pt-4 lg:w-48 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8">
-          <Button size="default" className="w-full justify-between gap-2" asChild>
+        <div className="flex w-full shrink-0 flex-col items-stretch gap-2 sm:w-auto sm:items-end lg:w-40">
+          {isOngoing ? (
+            <Badge
+              variant="outline"
+              className="w-fit gap-1.5 self-end border-white/15 bg-white/5 px-2 py-0.5 text-[10px] tracking-wide text-slate-200 uppercase"
+            >
+              <span className="relative flex size-1.5">
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-slate-300 opacity-50" />
+                <span className="relative inline-flex size-1.5 rounded-full bg-slate-300" />
+              </span>
+              In progress
+            </Badge>
+          ) : (
+            <Badge
+              variant="outline"
+              className="w-fit self-end border-white/10 bg-white/5 px-2 py-0.5 text-[10px] tracking-wide text-slate-400 uppercase"
+            >
+              Available
+            </Badge>
+          )}
+          <Button size="sm" className="w-full justify-between gap-2 sm:min-w-40" asChild>
             <Link href={interviewHref}>
               <span className="inline-flex items-center gap-2">
                 {isOngoing ? (
@@ -204,12 +190,9 @@ export function InterviewCard({
                   </>
                 )}
               </span>
-              <ArrowUpRight className="size-4 opacity-70 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              <ArrowUpRight className="size-3.5 opacity-70" />
             </Link>
           </Button>
-          <p className="mt-3 text-center text-[11px] tracking-wide text-slate-500 lg:text-left">
-            {isOngoing ? "Continue where you left off" : "Open interview flow"}
-          </p>
         </div>
       </div>
     </article>
