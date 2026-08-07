@@ -33,6 +33,8 @@ const ReactSelect = forwardRef<any, ReactSelectProps>(
       control: (baseStyles, state) => ({
         ...baseStyles,
         boxShadow: "none",
+        backgroundColor: "var(--background)",
+        color: "var(--foreground)",
         border: isBottomBorderOnly
           ? "none"
           : state.isFocused
@@ -47,26 +49,51 @@ const ReactSelect = forwardRef<any, ReactSelectProps>(
         },
         minHeight: "40px",
       }),
-      menu: (baseStyles, state) => ({
+      singleValue: (baseStyles) => ({
+        ...baseStyles,
+        color: "var(--foreground)",
+      }),
+      input: (baseStyles) => ({
+        ...baseStyles,
+        color: "var(--foreground)",
+      }),
+      placeholder: (baseStyles) => ({
+        ...baseStyles,
+        color: "var(--muted-foreground)",
+      }),
+      menu: (baseStyles) => ({
         ...baseStyles,
         zIndex: 100,
+        backgroundColor: "var(--popover)",
+        color: "var(--popover-foreground)",
+        border: "1px solid var(--border)",
       }),
       option: (baseStyles, state) => ({
         ...baseStyles,
         backgroundColor: state.isSelected
           ? "var(--primary)"
           : state.isFocused
-          ? "var(--primary)"
-          : "",
-        color: state.isSelected ? "#fff" : state.isFocused ? "#fff" : "",
+          ? "color-mix(in oklab, var(--muted) 80%, transparent)"
+          : "transparent",
+        color: state.isSelected
+          ? "var(--primary-foreground)"
+          : "var(--foreground)",
         "&:active": {
-          backgroundColor: "hsl(var(--primary))",
-          color: "#fff",
+          backgroundColor: "var(--muted)",
+          color: "var(--foreground)",
         },
+      }),
+      multiValue: (baseStyles) => ({
+        ...baseStyles,
+        backgroundColor: "var(--muted)",
+      }),
+      multiValueLabel: (baseStyles) => ({
+        ...baseStyles,
+        color: "var(--foreground)",
       }),
       groupHeading: (baseStyles) => ({
         ...baseStyles,
-        color: "black",
+        color: "var(--muted-foreground)",
         fontWeight: "bold",
       }),
     };

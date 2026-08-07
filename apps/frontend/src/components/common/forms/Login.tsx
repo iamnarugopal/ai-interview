@@ -189,7 +189,7 @@ const Login = () => {
               </label>
             </div>
             <div>
-              <Link className="text-primary" href="/forgot-password">
+              <Link className="text-primary" href="/company/forgot-password">
                 Forgot Password?
               </Link>
             </div>
@@ -211,7 +211,7 @@ const Login = () => {
           </div>
           <div className="text-center text-sm">
             Don't have an account?{" "}
-            <Link className="text-primary font-bold" href="/signup">
+            <Link className="text-primary font-bold" href="/company/signup">
               Signup
             </Link>
           </div>

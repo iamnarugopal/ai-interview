@@ -8,17 +8,12 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
-  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "react-toastify";
 import NavigationButton from "@/components/elements/NavigationButton";
-import { MdOutlineColorLens } from "react-icons/md";
 import { signOut, useSession } from "next-auth/react";
 import HeaderShimmer from "./HeaderShimmer";
 import SessionExpiredHeader from "./SessionExpiredHeader";
-import { BsBriefcase, BsCameraVideo } from "react-icons/bs";
-import { FiEdit3 } from "react-icons/fi";
-import { LucideKeyRound } from "lucide-react";
 import { PiSignOut } from "react-icons/pi";
 
 const CandidateHeader = () => {
@@ -33,106 +28,85 @@ const CandidateHeader = () => {
   if (status === "loading") return <HeaderShimmer />;
 
   if (!session) {
-    return <SessionExpiredHeader />;
+    return <SessionExpiredHeader loginPath="/candidate/login" />;
   }
 
   return (
-    <>
-      <header className="shadow-sm relative z-10">
-        <div className="container">
-          <div className="flex md:gap-16 items-center justify-between">
-            <div className="shrink-0 py-3 lg:py-5">
-              <NavigationButton
-                href={"/candidate/dashboard"}
-                className="block relative w-50 h-12 lg:w-63.75 lg:h-15 hover:bg-transparent p-0"
-                variant={"ghost"}
-              >
-                <Image
-                  src="/images/logo.svg"
-                  fill
-                  alt="Logo"
-                  priority
-                  className="object-contain"
-                />
-              </NavigationButton>
-            </div>
-            <div className="shrink-0 py-2 lg:py-5">
-              <ul className="flex items-center sm:gap-4">
-                <li>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant={"ghost"}
-                        className="text-gray-400 text-base h-auto p-0 sm:py-2 sm:px-2 flex gap-3 hover:text-primary hover:bg-warning_light"
+    <header className="relative z-20 border-b border-white/8 bg-[#0b1218]/95 backdrop-blur-md">
+      <div className="container">
+        <div className="flex items-center justify-between md:gap-16">
+          <div className="shrink-0 py-3 lg:py-4">
+            <NavigationButton
+              href="/candidate/dashboard"
+              className="relative block h-10 w-40 p-0 hover:bg-transparent lg:h-12 lg:w-52"
+              variant="ghost"
+            >
+              <Image
+                src="/images/logo-white.svg"
+                fill
+                alt="Candenix"
+                priority
+                className="object-contain object-left"
+              />
+            </NavigationButton>
+          </div>
+
+          <div className="shrink-0 py-2 lg:py-4">
+            <ul className="flex items-center sm:gap-1">
+              <li>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      className="flex h-auto gap-3 p-0 text-sm text-slate-300 hover:bg-white/5 hover:text-slate-100 sm:px-2 sm:py-1.5"
+                    >
+                      <span className="relative size-9 shrink-0 overflow-hidden rounded-full ring-1 ring-white/15">
+                        <Image
+                          src={
+                            session?.user?.profile_picture || "/images/user.svg"
+                          }
+                          fill
+                          alt="user"
+                          className="object-cover"
+                          sizes="36px"
+                        />
+                      </span>
+                      <span className="hidden grow pr-1 sm:inline">
+                        {session?.user?.first_name}
+                      </span>
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    className="w-56 border-white/10 bg-[#121a22] text-slate-200"
+                    align="end"
+                  >
+                    <DropdownMenuLabel className="px-3 py-2 text-slate-400">
+                      My Account
+                    </DropdownMenuLabel>
+                    <DropdownMenuGroup>
+                      <DropdownMenuItem
+                        className="cursor-pointer focus:bg-white/5 focus:text-slate-100"
+                        asChild
                       >
-                        <span className="shrink-0 relative rounded-full overflow-hidden w-10 h-10">
-                          <Image
-                            src={
-                              session?.user?.profile_picture ||
-                              "/images/user.svg"
-                            }
-                            fill
-                            alt="user"
-                            className="object-cover"
-                            sizes="40px"
-                          />
-                        </span>
-                        <span className="grow hidden sm:inline pr-3">
-                          {session?.user?.first_name}
-                        </span>
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent className="w-56" align="end">
-                      <DropdownMenuLabel className="py-2 px-3">
-                        My Account
-                      </DropdownMenuLabel>
-                      <DropdownMenuGroup>
-                        <DropdownMenuItem
-                          className="cursor-pointer py-2 px-3"
-                          asChild
+                        <NavigationButton
+                          className="w-full justify-start px-3 py-2 text-slate-300 hover:bg-transparent hover:text-slate-100"
+                          variant="ghost"
+                          type="button"
+                          onClick={logout}
                         >
-                          <NavigationButton
-                            className="w-full justify-start"
-                            variant={"ghost"}
-                            href="/company/account/edit-profile"
-                          >
-                            <FiEdit3 /> Edit Profile
-                          </NavigationButton>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          className="cursor-pointer py-2 px-3"
-                          asChild
-                        >
-                          <NavigationButton
-                            className="w-full justify-start"
-                            variant={"ghost"}
-                            href="/company/account/change-password"
-                          >
-                            <LucideKeyRound /> Change Password
-                          </NavigationButton>
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem className="cursor-pointer" asChild>
-                          <NavigationButton
-                            className="w-full justify-start py-2 px-3"
-                            variant={"ghost"}
-                            type="button"
-                            onClick={logout}
-                          >
-                            <PiSignOut />
-                            Logout
-                          </NavigationButton>
-                        </DropdownMenuItem>
-                      </DropdownMenuGroup>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </li>
-              </ul>
-            </div>
+                          <PiSignOut />
+                          Logout
+                        </NavigationButton>
+                      </DropdownMenuItem>
+                    </DropdownMenuGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </li>
+            </ul>
           </div>
         </div>
-      </header>
-    </>
+      </div>
+    </header>
   );
 };
 

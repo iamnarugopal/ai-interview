@@ -286,11 +286,11 @@ const VideoLibrary: React.FC<VideoLibraryProps> = ({
   return (
     <>
       <section
-        className={`${!isSelectButtonShow ? "py-5 lg:py-6 min-h-[80vh]" : "p-4"} bg-gray-50`}
+        className={`${!isSelectButtonShow ? "flex min-h-full flex-1 flex-col py-5 lg:py-6" : "p-4"}`}
       >
         <div className={`${!isSelectButtonShow ? "container" : ""}`}>
           <div
-            className={`${!isSelectButtonShow ? "border bg-white rounded p-4" : ""} bg-gray-50`}
+            className={`${!isSelectButtonShow ? "rounded-xl border border-white/8 bg-[#111a22] p-4" : ""}`}
           >
             {!isSelectButtonShow && (
               <div className="flex justify-between w-full">
@@ -318,7 +318,7 @@ const VideoLibrary: React.FC<VideoLibraryProps> = ({
                 >
                   {isSelectButtonShow && (
                     <div className="w-full flex flex-col gap-4 mb-4 lg:flex-row justify-between">
-                      <TabsList className="w-full grow bg-white border rounded-md h-auto p-0 justify-start overflow-auto">
+                      <TabsList className="h-auto w-full grow justify-start overflow-auto rounded-md border border-white/8 bg-[#111a22] p-0">
                         <TabsTrigger
                           value="video_library"
                           className="py-2 h-11 px-6 sm:px-10 border-b-2 bg-transparent border-transparent rounded-none data-[state=active]:text-primary data-[state=active]:border-primary data-[state=active]:shadow-none"
@@ -387,7 +387,7 @@ const VideoLibrary: React.FC<VideoLibraryProps> = ({
                           <div>
                             <Label>Select Video</Label>
                             <label
-                              className="text-center rounded border-2 border-dashed block p-4 px-10 hover:border-gray-400 hover:cursor-pointer"
+                              className="text-center rounded border-2 border-dashed border-white/15 block p-4 px-10 hover:border-white/30 hover:cursor-pointer"
                               onDragOver={(e) => e.preventDefault()}
                               onDrop={handleDrop}
                             >
@@ -402,25 +402,25 @@ const VideoLibrary: React.FC<VideoLibraryProps> = ({
 
                               {uploadVideoWatch ? (
                                 <div>
-                                  <div className="text-7xl text-gray-400">
+                                  <div className="text-7xl text-slate-400">
                                     <IoIosVideocam />
                                   </div>
-                                  <p className="text-gray-700">
+                                  <p className="text-slate-300">
                                     {uploadVideoWatch?.name}
                                   </p>
-                                  <p className="text-gray-400">
+                                  <p className="text-slate-400">
                                     Size: {fileSizeToMB(uploadVideoWatch?.size)}
                                   </p>
-                                  <p className="text-gray-400">
+                                  <p className="text-slate-400">
                                     Type: {uploadVideoWatch?.type}
                                   </p>
                                 </div>
                               ) : (
                                 <div>
-                                  <div className="text-7xl text-gray-400">
+                                  <div className="text-7xl text-slate-400">
                                     <IoIosCloudUpload />
                                   </div>
-                                  <p className="text-gray-400">
+                                  <p className="text-slate-400">
                                     Drag & Drop the file or Click to Select
                                     <span className="text-xs block mt-1">
                                       Allowed File Types: .mp4, .mov, .avi,
@@ -487,7 +487,7 @@ const VideoLibrary: React.FC<VideoLibraryProps> = ({
                   <div>
                     <Label>Select Video</Label>
                     <label
-                      className="text-center rounded border-2 border-dashed block p-4 px-10 hover:border-gray-400 hover:cursor-pointer"
+                      className="text-center rounded border-2 border-dashed border-white/15 block p-4 px-10 hover:border-white/30 hover:cursor-pointer"
                       onDragOver={(e) => e.preventDefault()}
                       onDrop={handleDrop}
                     >
@@ -502,25 +502,25 @@ const VideoLibrary: React.FC<VideoLibraryProps> = ({
 
                       {uploadVideoWatch ? (
                         <div>
-                          <div className="text-7xl text-gray-400">
+                          <div className="text-7xl text-slate-400">
                             <IoIosVideocam />
                           </div>
-                          <p className="text-gray-700">
+                          <p className="text-slate-300">
                             {uploadVideoWatch?.name}
                           </p>
-                          <p className="text-gray-400">
+                          <p className="text-slate-400">
                             Size: {fileSizeToMB(uploadVideoWatch?.size)}
                           </p>
-                          <p className="text-gray-400">
+                          <p className="text-slate-400">
                             Type: {uploadVideoWatch?.type}
                           </p>
                         </div>
                       ) : (
                         <div>
-                          <div className="text-7xl text-gray-400">
+                          <div className="text-7xl text-slate-400">
                             <IoIosCloudUpload />
                           </div>
-                          <p className="text-gray-400">
+                          <p className="text-slate-400">
                             Drag & Drop the file or Click to Select
                             <span className="text-xs block mt-1">
                               Allowed File Types: .mp4, .mov, .avi, .mkv, .webm
@@ -561,7 +561,7 @@ const VideoLibrary: React.FC<VideoLibraryProps> = ({
           </DialogHeader>
           <DialogBody>
             {previewVideo?.video?.cloudinary_stream_url && (
-              <div className="aspect-video bg-gray-200 rounded-xl overflow-hidden">
+              <div className="aspect-video overflow-hidden rounded-xl bg-white/5">
                 <VideoPlayer src={previewVideo?.video?.cloudinary_stream_url} />
               </div>
             )}

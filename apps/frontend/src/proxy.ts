@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 
+const publicCompanyRoutes = [
+  "/company/login",
+  "/company/signup",
+  "/company/forgot-password",
+  "/company/reset-password",
+  "/company/verify-email",
+];
+
 const publicCandidateRoutes = [
   "/candidate/login",
   "/candidate/signup",
@@ -26,8 +34,11 @@ export async function proxy(request: NextRequest) {
   // User is logged in if token exists and is not expired
   const isLoggedIn = !!token && !isExpired;
 
-  const isCompanyLogin = path === "/login";
-  const isCandidateLogin = path === "/candidate/login";
+  const isPublicAuthRoute =
+    publicCompanyRoutes.includes(path) ||
+    publicCandidateRoutes.includes(path);
+  const isLoginPage =
+    path === "/company/login" || path === "/candidate/login";
 
   if (
     path.startsWith("/_next/") ||
@@ -38,9 +49,9 @@ export async function proxy(request: NextRequest) {
   }
 
   // Only redirect if token actually exists and is expired
-  if (token && isExpired && !isCompanyLogin && !isCandidateLogin) {
+  if (token && isExpired && !isLoginPage) {
     const loginPath =
-      token.role === "candidate" ? "/candidate/login" : "/login";
+      token.role === "candidate" ? "/candidate/login" : "/company/login";
 
     const res = NextResponse.redirect(new URL(loginPath, request.url));
 
@@ -55,9 +66,24 @@ export async function proxy(request: NextRequest) {
     return res;
   }
 
+  // Logged-in users should not see landing or auth pages
+  if (isLoggedIn && (path === "/" || isPublicAuthRoute)) {
+    url.pathname =
+      token.role === "candidate"
+        ? "/candidate/dashboard"
+        : "/company/dashboard";
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
+
   if (path.startsWith("/company")) {
-    if (!isLoggedIn || token.role !== "company") {
-      url.pathname = "/login";
+    const isPublicCompanyRoute = publicCompanyRoutes.includes(path);
+
+    if (
+      !isPublicCompanyRoute &&
+      (!isLoggedIn || token?.role !== "company")
+    ) {
+      url.pathname = "/company/login";
       return NextResponse.redirect(url);
     }
   }
@@ -67,34 +93,9 @@ export async function proxy(request: NextRequest) {
 
     if (
       !isPublicCandidateRoute &&
-      (!isLoggedIn || token.role !== "candidate")
+      (!isLoggedIn || token?.role !== "candidate")
     ) {
       url.pathname = "/candidate/login";
-      return NextResponse.redirect(url);
-    }
-  }
-
-  if (isCompanyLogin) {
-    if (isLoggedIn) {
-      url.pathname =
-        token.role === "candidate"
-          ? "/candidate/dashboard"
-          : "/company/dashboard";
-
-      url.search = "";
-      return NextResponse.redirect(url);
-    }
-  }
-
-  // Candidate login page
-  if (isCandidateLogin) {
-    if (isLoggedIn) {
-      url.pathname =
-        token.role === "candidate"
-          ? "/candidate/dashboard"
-          : "/company/dashboard";
-
-      url.search = "";
       return NextResponse.redirect(url);
     }
   }
@@ -103,10 +104,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: [
-    "/login",
-    "/company/:path*",
-    "/candidate/login",
-    "/candidate/:path*",
-  ],
+  matcher: ["/", "/company/:path*", "/candidate/:path*"],
 };

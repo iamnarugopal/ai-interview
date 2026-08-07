@@ -20,73 +20,62 @@ const CandidateInvitedCard: React.FC<CandidateInvitedCardProps> = ({
   isDeleteLoading,
 }) => {
   const { copied, copyToClipboard } = useCopyToClipboard();
-  const URL = `${process.env.NEXT_PUBLIC_WEBSITE_URL}/candidate/interview/${item?.uniqueId}`;
+  const URL = `${process.env.NEXT_PUBLIC_WEBSITE_URL}/candidate/interviews/${item?.uniqueId}`;
   const isExpired =
     new Date(item?.expiry_date).getTime() < new Date().getTime();
 
   return (
     <div
-      className={`group relative overflow-hidden rounded-3xl border transition-all duration-500 p-6 sm:p-8 ${
+      className={`group relative overflow-hidden rounded-xl border p-5 transition-[border-color,background-color] duration-300 sm:p-6 ${
         isExpired
-          ? "border-red-200 bg-linear-to-br from-red-50 via-rose-50 to-white shadow-sm opacity-90"
-          : "border-slate-200/70 bg-white shadow-sm hover:shadow-xl"
+          ? "border-white/6 bg-[#14181e]/80 opacity-85"
+          : "border-white/8 bg-[#111a22]/90 hover:border-white/15 hover:bg-[#15202a]"
       }`}
     >
-      {/* Expired Styling */}
-      {isExpired ? (
-        <>
-          <div className="absolute inset-0 bg-linear-to-br from-red-100/40 via-transparent to-rose-100/30" />
-          <div className="absolute top-0 right-0 w-40 h-full bg-red-300/10 rounded-full blur-3xl" />
-          <div className="absolute bottom-0 left-0 w-32 h-32 bg-rose-300/10 rounded-full blur-2xl" />
-        </>
-      ) : (
-        <>
-          <div className="absolute inset-0 bg-linear-to-br from-slate-50 via-white to-blue-50/30 opacity-70" />
-          <div className="absolute -top-10 -right-10 w-40 h-full rounded-full bg-primary/5 blur-3xl" />
-        </>
-      )}
-
       <div className="relative">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-          <div>
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+          <div className="min-w-0">
             <h5
-              className={`text-2xl font-bold leading-tight mb-2 ${
-                isExpired ? "text-red-900" : "text-slate-900"
+              className={`mb-2 text-xl leading-tight font-semibold tracking-tight ${
+                isExpired ? "text-slate-400" : "text-slate-50"
               }`}
             >
               {item?.first_name} {item?.last_name}
             </h5>
 
             <div
-              className={`flex flex-col sm:flex-row flex-wrap gap-3 sm:gap-8 text-sm sm:text-base ${
-                isExpired ? "text-red-700/80" : "text-slate-600"
+              className={`flex flex-col flex-wrap gap-3 text-sm sm:flex-row sm:gap-6 ${
+                isExpired ? "text-slate-500" : "text-slate-400"
               }`}
             >
               <div className="flex items-center gap-2">
-                <MdOutlineMailOutline
-                  className={`size-5 ${
-                    isExpired ? "text-red-500" : "text-primary"
-                  }`}
-                />
+                <MdOutlineMailOutline className="size-4 shrink-0 text-slate-500" />
                 <span className="break-all">{item?.email}</span>
               </div>
 
               <div className="flex items-center gap-2">
-                <MdOutlinePhone
-                  className={`size-5 ${
-                    isExpired ? "text-red-500" : "text-primary"
-                  }`}
-                />
+                <MdOutlinePhone className="size-4 shrink-0 text-slate-500" />
                 <span>
                   +{item?.country_dial} {item?.phone_number}
                 </span>
               </div>
+
               {(item?.status === 1 || item?.status === 2) && (
                 <div className="flex items-center gap-2">
                   {item?.status === 1 ? (
-                    <Badge variant={"secondary"}>Invited</Badge>
+                    <Badge
+                      variant="outline"
+                      className="border-white/10 bg-white/5 text-slate-300"
+                    >
+                      Invited
+                    </Badge>
                   ) : (
-                    <Badge>Interview Started</Badge>
+                    <Badge
+                      variant="outline"
+                      className="border-white/10 bg-white/5 text-slate-300"
+                    >
+                      Interview Started
+                    </Badge>
                   )}
                 </div>
               )}
@@ -95,7 +84,10 @@ const CandidateInvitedCard: React.FC<CandidateInvitedCardProps> = ({
 
           <div className="shrink-0">
             {isExpired ? (
-              <Badge className="rounded-full px-4 py-2 bg-red-500 text-white font-semibold shadow">
+              <Badge
+                variant="outline"
+                className="border-white/10 bg-white/5 text-slate-400"
+              >
                 Expired
               </Badge>
             ) : (
@@ -106,7 +98,7 @@ const CandidateInvitedCard: React.FC<CandidateInvitedCardProps> = ({
                   size="icon"
                   onClick={() => deleteModalOpen(item)}
                   disabled={isDeleteLoading}
-                  className="rounded-full border-slate-200 text-red-500 hover:bg-red-500 hover:text-white"
+                  className="text-destructive hover:bg-destructive/15 hover:text-destructive"
                 >
                   <FaRegTrashAlt />
                 </Button>
@@ -116,19 +108,21 @@ const CandidateInvitedCard: React.FC<CandidateInvitedCardProps> = ({
         </div>
 
         {!isExpired && (
-          <div className="pt-4 border-t border-slate-100 mt-5">
+          <div className="mt-5 border-t border-white/6 pt-4">
             <Button
               type="button"
               variant="ghost"
-              className="p-0 h-auto flex flex-wrap justify-start text-left text-slate-500 hover:text-primary hover:bg-transparent"
+              className="flex h-auto flex-wrap justify-start p-0 text-left text-slate-500 hover:bg-transparent hover:text-slate-300"
               onClick={() => copyToClipboard(URL)}
             >
               <span className="break-all font-medium">{URL}</span>
-
-              <span className="flex items-center gap-2 ml-2">
+              <span className="ml-2 flex items-center gap-2">
                 <FaRegCopy className="text-sm" />
                 {copied && (
-                  <Badge className="rounded-full bg-emerald-500 text-white">
+                  <Badge
+                    variant="outline"
+                    className="border-white/10 bg-white/5 text-slate-300"
+                  >
                     Copied
                   </Badge>
                 )}

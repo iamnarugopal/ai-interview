@@ -34,55 +34,52 @@ const VideoCard = ({
     jobVideos && jobVideos.some((v) => Number(v?.id) === Number(item?.id));
 
   return (
-    <div className="group h-full relative overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-sm hover:shadow-2xl hover:-translate-y-1 transition-all duration-500">
-      <div className="relative aspect-video overflow-hidden rounded-t-3xl bg-slate-100">
+    <div className="group relative h-full overflow-hidden rounded-xl border border-white/8 bg-[#111a22] transition-[border-color,background-color,transform] duration-300 hover:-translate-y-0.5 hover:border-white/15 hover:bg-[#15202a]">
+      <div className="relative aspect-video overflow-hidden bg-white/5">
         <img
-          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
           src={item?.cloudinary_thumbnail_url}
           alt={item?.display_name || item?.file_original_name}
         />
 
-        <div className="absolute inset-0 bg-linear-to-t from-black/60 via-black/20 to-transparent" />
+        <div className="absolute inset-0 bg-linear-to-t from-black/70 via-black/25 to-transparent" />
 
         <button
           type="button"
           onClick={() => showVideoModal(item)}
           className="absolute inset-0 flex items-center justify-center"
         >
-          <div className="w-16 h-16 rounded-full bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center text-white text-2xl shadow-lg hover:scale-110 transition-transform duration-300">
-            <FaPlay className="ml-1" />
+          <div className="flex size-14 items-center justify-center rounded-full border border-white/25 bg-black/35 text-xl text-white backdrop-blur-md transition-transform duration-300 hover:scale-110">
+            <FaPlay className="ml-0.5" />
           </div>
         </button>
 
-        <div className="absolute top-4 left-4">
-          {item?.is_recorded === 1 ? (
-            <Badge className="rounded-full px-3 py-1 bg-emerald-500 text-white border-none shadow">
-              Recorded
-            </Badge>
-          ) : (
-            <Badge className="rounded-full px-3 py-1 bg-white text-slate-800 border-none shadow">
-              Uploaded
-            </Badge>
-          )}
+        <div className="absolute top-3 left-3">
+          <Badge
+            variant="outline"
+            className="border-white/15 bg-black/40 px-2.5 py-1 text-[11px] tracking-wide text-slate-200 uppercase backdrop-blur-sm"
+          >
+            {item?.is_recorded === 1 ? "Recorded" : "Uploaded"}
+          </Badge>
         </div>
       </div>
 
-      <div className="p-5">
-        <div className="flex items-start justify-between gap-3 mb-3">
-          <h3 className="font-semibold text-base lg:text-lg text-slate-900 line-clamp-2 leading-snug">
+      <div className="p-4">
+        <div className="mb-3 flex items-start justify-between gap-3">
+          <h3 className="line-clamp-2 text-base leading-snug font-semibold text-slate-100 lg:text-lg">
             {item?.display_name || item?.file_original_name}
           </h3>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex shrink-0 items-center gap-1.5">
             <Tooltip title="Edit">
               <Button
                 type="button"
                 variant="outline"
                 size="icon"
-                className="w-9 h-9 rounded-full border-slate-200 text-primary hover:bg-primary hover:text-white"
+                className="size-8"
                 onClick={() => showEditModal(item)}
               >
-                <MdModeEditOutline className="text-lg" />
+                <MdModeEditOutline className="text-base" />
               </Button>
             </Tooltip>
 
@@ -91,18 +88,18 @@ const VideoCard = ({
                 variant="outline"
                 size="icon"
                 type="button"
-                className="w-9 h-9 rounded-full border-slate-200 text-red-500 hover:bg-red-500 hover:text-white"
+                className="size-8 text-destructive hover:bg-destructive/15 hover:text-destructive"
                 onClick={() =>
                   setIsVideoDeleteConfirmModalOpen(String(item?.id))
                 }
               >
-                <FaTrash className="text-sm" />
+                <FaTrash className="text-xs" />
               </Button>
             </Tooltip>
           </div>
         </div>
 
-        <div className="flex items-center text-sm text-slate-500 gap-2">
+        <div className="flex items-center gap-2 text-sm text-slate-500">
           <Clock3 className="size-4" />
           <span>{convertUTCToLocal(item?.created_at)}</span>
         </div>
@@ -110,12 +107,7 @@ const VideoCard = ({
         {isSelectButtonShow && (
           <div className="mt-4">
             {isSelected ? (
-              <Button
-                type="button"
-                size="lg"
-                disabled
-                className="w-full rounded-2xl bg-emerald-500 hover:bg-emerald-500 text-white"
-              >
+              <Button type="button" size="default" disabled className="w-full">
                 <FaCheckCircle className="mr-2" />
                 Selected
               </Button>
@@ -123,8 +115,8 @@ const VideoCard = ({
               <Button
                 type="button"
                 variant="outline"
-                size="lg"
-                className="w-full rounded-2xl border-primary text-primary hover:bg-primary hover:text-white"
+                size="default"
+                className="w-full"
                 onClick={() =>
                   handleSelectVideoCallback
                     ? handleSelectVideoCallback(item)

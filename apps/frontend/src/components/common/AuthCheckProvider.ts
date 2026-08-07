@@ -21,11 +21,19 @@ export default function AuthCheckProvider({
       Date.now() > session.user.accessTokenExpires
     ) {
       hasSignedOut.current = true;
+      const loginPath =
+        session.user.role === "candidate"
+          ? "/candidate/login"
+          : "/company/login";
       signOut({
-        callbackUrl: "/login?error=SessionExpired",
+        callbackUrl: `${loginPath}?error=SessionExpired`,
       });
     }
-  }, [session?.user?.accessTokenExpires, status]);
+  }, [
+    session?.user?.accessTokenExpires,
+    session?.user?.role,
+    status,
+  ]);
 
   return children;
 }

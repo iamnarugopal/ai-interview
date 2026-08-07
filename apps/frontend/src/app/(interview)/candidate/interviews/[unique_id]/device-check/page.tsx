@@ -1,0 +1,641 @@
+"use client";
+
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { useDispatch } from "react-redux";
+import { SubmitHandler, useForm } from "react-hook-form";
+
+import {
+  FaArrowRight,
+  FaCircleCheck,
+  FaCircleExclamation,
+  FaMicrophone,
+  FaRotate,
+  FaSpinner,
+  FaVideo,
+  FaWifi,
+} from "react-icons/fa6";
+import { BsSoundwave } from "react-icons/bs";
+
+import { Button } from "@/components/ui/button";
+import { AppDispatch } from "@/store/store";
+import { setDevices } from "@/store/reducers/common";
+import { useCandidateRecorder } from "@/app/(interview)/candidate/interviews/[unique_id]/record/hooks/useCandidateRecorder";
+import { useGetCandidateInviteJobDetailQuery } from "@/services/candidate";
+import { useMediaRecorderCore } from "@/hooks/useMediaRecorderCore";
+
+interface DeviceCheckProps {
+  params: Promise<{
+    unique_id: string;
+  }>;
+}
+
+interface FormInputs {
+  video_input: string;
+  audio_input: string;
+}
+
+type PermissionStatus = "idle" | "requesting" | "granted" | "denied";
+type InternetStatus = "checking" | "online" | "offline";
+
+const DeviceCheck = ({ params }: DeviceCheckProps) => {
+  const { unique_id } = React.use(params);
+
+  const router = useRouter();
+  const dispatch = useDispatch<AppDispatch>();
+
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  const [permissionStatus, setPermissionStatus] =
+    useState<PermissionStatus>("idle");
+
+  const [internetStatus, setInternetStatus] =
+    useState<InternetStatus>("checking");
+
+  const [isRetrying, setIsRetrying] = useState(false);
+
+  const { register, handleSubmit, watch, setValue } = useForm<FormInputs>();
+
+  const selectedVideo = watch("video_input");
+  const selectedAudio = watch("audio_input");
+
+  const {
+    stream,
+    devices,
+    micLevel,
+    isMicVerified,
+    getStream,
+    cleanup,
+    error,
+    setAudioDevice,
+    setVideoDevice,
+  } = useMediaRecorderCore();
+
+  const { data: jobDetail } = useGetCandidateInviteJobDetailQuery(
+    Number(unique_id),
+  );
+
+  const themeColor = jobDetail?.data?.jobDetail?.theme?.theme_color;
+
+  // =========================================================
+  // Camera Preview
+  // =========================================================
+
+  const handleVideoRef = useCallback(
+    (video: HTMLVideoElement | null) => {
+      videoRef.current = video;
+
+      if (!video || !stream) return;
+
+      if (video.srcObject !== stream) {
+        video.srcObject = stream;
+      }
+
+      video.play().catch((err) => {
+        console.error("Unable to play camera preview:", err);
+      });
+    },
+    [stream],
+  );
+
+  useEffect(() => {
+    const video = videoRef.current;
+
+    if (!video || !stream) return;
+
+    if (video.srcObject !== stream) {
+      video.srcObject = stream;
+    }
+
+    video.play().catch((err) => {
+      console.error("Unable to play camera preview:", err);
+    });
+  }, [stream]);
+
+  // =========================================================
+  // Permission Error
+  // =========================================================
+
+  useEffect(() => {
+    if (error) {
+      setPermissionStatus("denied");
+    }
+  }, [error]);
+
+  // =========================================================
+  // Sync Selected Devices
+  // =========================================================
+
+  useEffect(() => {
+    if (devices.videoInputs.length && !selectedVideo) {
+      const deviceId =
+        stream?.getVideoTracks()[0]?.getSettings().deviceId ||
+        devices.videoInputs[0].deviceId;
+
+      setValue("video_input", deviceId);
+    }
+
+    if (devices.audioInputs.length && !selectedAudio) {
+      const deviceId =
+        stream?.getAudioTracks()[0]?.getSettings().deviceId ||
+        devices.audioInputs[0].deviceId;
+
+      setValue("audio_input", deviceId);
+    }
+  }, [devices, stream, selectedVideo, selectedAudio, setValue]);
+
+  // =========================================================
+  // Internet Check
+  // =========================================================
+
+  const checkInternet = useCallback(async () => {
+    if (!navigator.onLine) {
+      setInternetStatus("offline");
+      return;
+    }
+
+    setInternetStatus("checking");
+
+    const controller = new AbortController();
+
+    const timeout = window.setTimeout(() => {
+      controller.abort();
+    }, 5000);
+
+    try {
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/health`,
+        {
+          method: "GET",
+          cache: "no-store",
+          signal: controller.signal,
+        },
+      );
+
+      setInternetStatus(response.ok ? "online" : "offline");
+    } catch {
+      setInternetStatus("offline");
+    } finally {
+      window.clearTimeout(timeout);
+    }
+  }, []);
+
+  useEffect(() => {
+    checkInternet();
+
+    const handleOnline = () => {
+      checkInternet();
+    };
+
+    const handleOffline = () => {
+      setInternetStatus("offline");
+    };
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, [checkInternet]);
+
+  // =========================================================
+  // Request Camera + Microphone
+  // =========================================================
+
+  const requestPermission = async () => {
+    setPermissionStatus("requesting");
+    setIsRetrying(true);
+
+    try {
+      await getStream();
+
+      setPermissionStatus("granted");
+    } catch {
+      setPermissionStatus("denied");
+    } finally {
+      setIsRetrying(false);
+    }
+  };
+
+  // =========================================================
+  // Device Status
+  // =========================================================
+
+  const hasCamera = !!stream
+    ?.getVideoTracks()
+    .some((track) => track.readyState === "live" && track.enabled);
+
+  const hasMicrophone = !!stream
+    ?.getAudioTracks()
+    .some((track) => track.readyState === "live" && track.enabled);
+
+  const showDeviceCheck = permissionStatus === "granted" && !!stream;
+
+  const canStart =
+    hasCamera &&
+    hasMicrophone &&
+    !!selectedVideo &&
+    !!selectedAudio &&
+    isMicVerified &&
+    internetStatus === "online";
+
+  // =========================================================
+  // Device Change
+  // =========================================================
+
+  const handleVideoDeviceChange = async (deviceId: string) => {
+    try {
+      await setVideoDevice(deviceId);
+    } catch (err) {
+      console.error("Unable to switch camera:", err);
+    }
+  };
+
+  const handleAudioDeviceChange = async (deviceId: string) => {
+    try {
+      await setAudioDevice(deviceId);
+    } catch (err) {
+      console.error("Unable to switch microphone:", err);
+    }
+  };
+
+  // =========================================================
+  // Continue To Record Page
+  // =========================================================
+
+  const onSubmit: SubmitHandler<FormInputs> = (data) => {
+    if (!canStart) return;
+
+    /*
+     * Store selected device IDs.
+     *
+     * /record will request these exact devices
+     * for the actual interview recording.
+     */
+    dispatch(
+      setDevices({
+        videoDeviceId: data.video_input,
+        audioDeviceId: data.audio_input,
+      }),
+    );
+
+    /*
+     * Stop device-check camera/mic.
+     *
+     * Record page will create the real stream.
+     */
+    cleanup();
+
+    /*
+     * Do NOT create interview session here.
+     *
+     * /record will:
+     *
+     * 1. Request screen sharing
+     * 2. Create interview session
+     * 3. Start camera recording
+     * 4. Start screen recording
+     * 5. Start question/TTS flow
+     */
+    router.push(`/candidate/interviews/${unique_id}/record`);
+  };
+
+  return (
+    <section className="relative min-h-svh overflow-hidden bg-[#0b1218] py-10 text-[#e8eef2]">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(56,110,140,0.16),transparent_55%)]"
+      />
+
+      <div className="relative container">
+        {/* Header */}
+
+        <div className="mb-8 text-center">
+          <Image
+            src={jobDetail?.data?.jobDetail?.theme?.logo || "/images/logo-white.svg"}
+            width={180}
+            height={60}
+            alt="Company logo"
+            priority
+            className="mx-auto max-h-14 w-auto object-contain"
+          />
+
+          <h1 className="mt-6 text-2xl font-semibold tracking-tight text-slate-50">
+            Device check
+          </h1>
+
+          <p className="mt-2 text-sm text-slate-400">
+            Make sure your camera, microphone and internet connection are ready.
+          </p>
+        </div>
+
+        {/* Initial Permission */}
+
+        {permissionStatus === "idle" && (
+          <div className="mx-auto max-w-md rounded-xl border border-white/8 bg-[#111a22] p-8 text-center">
+            <div className="mb-6 flex justify-center gap-4 text-3xl text-slate-300">
+              <FaVideo />
+              <span className="text-slate-600">+</span>
+              <FaMicrophone />
+            </div>
+
+            <h3 className="font-semibold text-slate-100">
+              Camera and microphone access required
+            </h3>
+
+            <p className="mt-2 text-sm text-slate-400">
+              We need access to your camera and microphone for the interview.
+            </p>
+
+            <Button
+              type="button"
+              size="lg"
+              onClick={requestPermission}
+              className="mt-6 w-full"
+              style={
+                themeColor
+                  ? {
+                      backgroundColor: themeColor,
+                    }
+                  : undefined
+              }
+            >
+              Allow camera & microphone
+            </Button>
+          </div>
+        )}
+
+        {/* Permission Requesting */}
+
+        {permissionStatus === "requesting" && (
+          <div className="grid min-h-60 place-items-center">
+            <div className="text-center">
+              <FaSpinner className="mx-auto size-8 animate-spin text-slate-300" />
+              <p className="mt-4 text-sm text-slate-400">
+                Waiting for browser permission...
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Permission Denied */}
+
+        {permissionStatus === "denied" && (
+          <div className="mx-auto max-w-md rounded-xl border border-white/8 bg-[#111a22] p-8 text-center">
+            <FaCircleExclamation className="mx-auto size-10 text-destructive" />
+            <h3 className="mt-4 font-semibold text-slate-100">
+              Device permission required
+            </h3>
+            <p className="mt-2 text-sm text-slate-400">
+              {error || "Please allow access to your camera and microphone."}
+            </p>
+            <Button
+              type="button"
+              onClick={requestPermission}
+              disabled={isRetrying}
+              className="mt-6"
+            >
+              {isRetrying ? (
+                <>
+                  <FaSpinner className="animate-spin" />
+                  Checking...
+                </>
+              ) : (
+                <>
+                  <FaRotate />
+                  Try again
+                </>
+              )}
+            </Button>
+          </div>
+        )}
+
+        {/* Device Check */}
+
+        {showDeviceCheck && (
+          <form onSubmit={handleSubmit(onSubmit)}>
+            <div className="grid gap-8 lg:grid-cols-2">
+              {/* Camera Preview */}
+
+              <div>
+                <div className="aspect-video overflow-hidden rounded-xl border border-white/8 bg-black">
+                  <video
+                    ref={handleVideoRef}
+                    autoPlay
+                    playsInline
+                    muted
+                    className="size-full object-cover"
+                    style={{
+                      transform: "scaleX(-1)",
+                    }}
+                  />
+                </div>
+
+                <div
+                  className={`mt-3 flex items-center gap-2 text-sm ${
+                    hasCamera ? "text-slate-300" : "text-destructive"
+                  }`}
+                >
+                  {hasCamera ? (
+                    <>
+                      <FaCircleCheck />
+                      Camera working
+                    </>
+                  ) : (
+                    <>
+                      <FaCircleExclamation />
+                      Camera unavailable
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {/* Settings */}
+
+              <div className="rounded-xl border border-white/8 bg-[#111a22] p-5 sm:p-6">
+                <div className="space-y-5">
+                  {/* Camera */}
+
+                  <div>
+                    <label className="mb-2 flex items-center gap-2 text-sm font-medium text-slate-300">
+                      <FaVideo />
+                      Camera
+                    </label>
+
+                    <select
+                      className="form-select w-full"
+                      {...register("video_input", {
+                        required: true,
+
+                        onChange: async (event) => {
+                          await handleVideoDeviceChange(event.target.value);
+                        },
+                      })}
+                    >
+                      {devices.videoInputs.map((device) => (
+                        <option key={device.deviceId} value={device.deviceId}>
+                          {device.label || "Camera"}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Microphone */}
+
+                  <div>
+                    <label className="mb-2 flex items-center gap-2 text-sm font-medium text-slate-300">
+                      <FaMicrophone />
+                      Microphone
+                    </label>
+
+                    <select
+                      className="form-select w-full"
+                      {...register("audio_input", {
+                        required: true,
+
+                        onChange: async (event) => {
+                          await handleAudioDeviceChange(event.target.value);
+                        },
+                      })}
+                    >
+                      {devices.audioInputs.map((device) => (
+                        <option key={device.deviceId} value={device.deviceId}>
+                          {device.label || "Microphone"}
+                        </option>
+                      ))}
+                    </select>
+
+                    {/* Mic Level */}
+
+                    <div className="mt-4 flex items-center gap-3">
+                      <BsSoundwave className="shrink-0 text-lg text-slate-400" />
+
+                      <div className="h-2 grow overflow-hidden rounded-full bg-white/8">
+                        <div
+                          className="h-full origin-left transition-transform duration-100"
+                          style={{
+                            transform: `scaleX(${
+                              Math.min(Math.max(micLevel || 0, 0), 100) / 100
+                            })`,
+
+                            backgroundColor: themeColor || "var(--primary)",
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Microphone Status */}
+
+                    <div className="mt-2 text-sm">
+                      {!hasMicrophone ? (
+                        <span className="flex items-center gap-2 text-destructive">
+                          <FaCircleExclamation />
+                          Microphone unavailable
+                        </span>
+                      ) : isMicVerified ? (
+                        <span className="flex items-center gap-2 text-slate-300">
+                          <FaCircleCheck />
+                          Microphone working
+                        </span>
+                      ) : (
+                        <span className="flex items-center gap-2 text-slate-500">
+                          <FaSpinner className="animate-spin" />
+                          Speak to test your microphone...
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Internet */}
+
+                  <div className="rounded-lg border border-white/8 bg-white/3 p-4">
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="flex items-center gap-3">
+                        <FaWifi className="text-slate-400" />
+
+                        <div>
+                          <p className="text-sm font-medium text-slate-200">
+                            Internet connection
+                          </p>
+
+                          <p className="text-xs text-slate-500">
+                            Required for AI interview
+                          </p>
+                        </div>
+                      </div>
+
+                      {internetStatus === "checking" && (
+                        <FaSpinner className="animate-spin text-slate-500" />
+                      )}
+
+                      {internetStatus === "online" && (
+                        <div className="flex items-center gap-2 text-sm text-slate-300">
+                          <FaCircleCheck />
+                          Connected
+                        </div>
+                      )}
+
+                      {internetStatus === "offline" && (
+                        <div className="flex items-center gap-2 text-sm text-destructive">
+                          <FaCircleExclamation />
+                          Offline
+                        </div>
+                      )}
+                    </div>
+
+                    {internetStatus === "offline" && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="mt-3"
+                        onClick={checkInternet}
+                      >
+                        <FaRotate />
+                        Check again
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Continue */}
+
+                <Button
+                  type="submit"
+                  size="lg"
+                  disabled={!canStart}
+                  className="mt-7 w-full"
+                  style={
+                    themeColor && canStart
+                      ? {
+                          backgroundColor: themeColor,
+                        }
+                      : undefined
+                  }
+                >
+                  Continue to interview
+                  <FaArrowRight />
+                </Button>
+
+                {!canStart && (
+                  <p className="mt-3 text-center text-xs text-slate-500">
+                    {!isMicVerified && hasMicrophone
+                      ? "Speak into your microphone to complete the device check."
+                      : internetStatus === "offline"
+                        ? "An internet connection is required to continue."
+                        : "Complete the device check to continue."}
+                  </p>
+                )}
+              </div>
+            </div>
+          </form>
+        )}
+      </div>
+    </section>
+  );
+};
+
+export default DeviceCheck;

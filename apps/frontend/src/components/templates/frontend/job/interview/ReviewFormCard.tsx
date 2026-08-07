@@ -60,7 +60,7 @@ const ReviewFormCard: React.FC<ReviewFormCardProps> = ({
   }, [reviewData]);
 
   return (
-    <div className="bg-white border rounded-lg p-4">
+    <div className="rounded-xl border border-white/8 bg-[#111a22] p-4">
       <h6 className="font-semibold mb-4">Your review</h6>
       <form onSubmit={handleSubmit(onSubmit)}>
         <div className="flex flex-col gap-5">
@@ -84,7 +84,7 @@ const ReviewFormCard: React.FC<ReviewFormCardProps> = ({
                         className={`w-5 h-5 cursor-pointer transition ${
                           Number(field.value) >= star
                             ? "text-yellow-500"
-                            : "text-gray-300"
+                            : "text-slate-400"
                         }`}
                       />
                     </label>

@@ -57,7 +57,7 @@ export const authOptions: NextAuthOptions = {
   },
 
   pages: {
-    signIn: "/login",
+    signIn: "/company/login",
   },
 
   callbacks: {

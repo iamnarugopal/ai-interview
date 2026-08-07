@@ -1,0 +1,73 @@
+@keyframes landing-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(1.25rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes landing-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes landing-kenburns {
+  from {
+    transform: scale(1.08);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes landing-line {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.landing-fade-up {
+  animation: landing-fade-up 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.landing-fade-up-delay {
+  animation: landing-fade-up 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both;
+}
+
+.landing-fade-up-delay-2 {
+  animation: landing-fade-up 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.3s both;
+}
+
+.landing-fade-in {
+  animation: landing-fade-in 1.1s ease both;
+}
+
+.landing-hero-media {
+  animation: landing-kenburns 12s ease-out both;
+}
+
+.landing-brand-line {
+  transform-origin: left;
+  animation: landing-line 1s cubic-bezier(0.22, 1, 0.36, 1) 0.45s both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-fade-up,
+  .landing-fade-up-delay,
+  .landing-fade-up-delay-2,
+  .landing-fade-in,
+  .landing-hero-media,
+  .landing-brand-line {
+    animation: none;
+  }
+}

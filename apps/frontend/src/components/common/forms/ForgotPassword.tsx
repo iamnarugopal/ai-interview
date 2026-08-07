@@ -87,7 +87,7 @@ const ForgotPassword = () => {
           </div>
           <div className="text-center text-sm">
             Don't have an account?{" "}
-            <Link className="text-primary font-bold" href="/signup">
+            <Link className="text-primary font-bold" href="/company/signup">
               Signup
             </Link>
           </div>

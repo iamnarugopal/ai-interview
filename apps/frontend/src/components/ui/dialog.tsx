@@ -34,23 +34,28 @@ const DialogContent = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
 >(({ className, children, ...props }, ref) => {
   const ariaDescribedBy = props["aria-describedby"] ?? undefined;
-  return(
-  <DialogPortal>
-    <DialogOverlay>
-      <DialogPrimitive.Content
-        ref={ref}
-        className={cn(
-          "z-50 grid w-full max-w-lg border bg-background shadow-lg  rounded-lg duration-500 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
-          className
-        )}
-        aria-describedby={ariaDescribedBy}
-        {...props}
-      >
-        {children}
-      </DialogPrimitive.Content>
-    </DialogOverlay>
-  </DialogPortal>
-)});
+  const portalContainer =
+    typeof document !== "undefined"
+      ? document.getElementById("portal-root") ?? undefined
+      : undefined;
+  return (
+    <DialogPortal container={portalContainer}>
+      <DialogOverlay>
+        <DialogPrimitive.Content
+          ref={ref}
+          className={cn(
+            "z-50 grid w-full max-w-lg rounded-lg border border-border bg-background text-foreground shadow-lg duration-500 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
+            className,
+          )}
+          aria-describedby={ariaDescribedBy}
+          {...props}
+        >
+          {children}
+        </DialogPrimitive.Content>
+      </DialogOverlay>
+    </DialogPortal>
+  );
+});
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
 const DialogHeader = ({
@@ -66,7 +71,7 @@ const DialogHeader = ({
     {...props}
   >
     {children}
-    <DialogPrimitive.Close className="absolute right-2 top-2 rounded-full w-8 h-8 grid place-items-center hover:bg-gray-100">
+    <DialogPrimitive.Close className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full hover:bg-muted">
       <X className="h-4 w-4" />
       <span className="sr-only">Close</span>
     </DialogPrimitive.Close>

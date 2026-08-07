@@ -1,8 +1,12 @@
 const Footer = () => {
   return (
-    <footer className="py-4 text-center border-t border-gray-200">
+    <footer className="border-t border-white/8 bg-[#0b1218] py-5 text-center">
       <div className="container">
-        <div>©{new Date().getFullYear()} Candenix. All rights reserved.</div>
+        <p className="text-xs tracking-[0.18em] text-slate-500 uppercase">
+          © {new Date().getFullYear()} Candenix
+          <span className="mx-2 text-slate-700">·</span>
+          All rights reserved
+        </p>
       </div>
     </footer>
   );

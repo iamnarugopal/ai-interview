@@ -165,7 +165,7 @@ const VideoRecordBox: React.FC<VideoRecordBoxProps> = ({
   return (
     <>
       {videoThumbnail ? (
-        <div className="bg-white rounded-xl aspect-video border overflow-hidden hover:border-primary cursor-pointer w-full group relative">
+        <div className="aspect-video overflow-hidden rounded-xl border border-white/8 bg-[#111a22] hover:border-primary cursor-pointer w-full group relative">
           <div className="relative h-full w-full">
             <Image
               src={
@@ -180,7 +180,7 @@ const VideoRecordBox: React.FC<VideoRecordBoxProps> = ({
               sizes="500px, (min-width:575px) 270px"
             />
             <div
-              className="flex flex-wrap gap-4 absolute top-0 left-0 w-full h-full z-1 bg-black/20 items-center justify-center cursor-pointer text-2xl shadow text-gray-300"
+              className="flex flex-wrap gap-4 absolute top-0 left-0 w-full h-full z-1 bg-black/20 items-center justify-center cursor-pointer text-2xl shadow text-slate-400"
               role="button"
               onClick={() => videoPlayModalOpen(value)}
             >
@@ -227,14 +227,14 @@ const VideoRecordBox: React.FC<VideoRecordBoxProps> = ({
               </div>
             </>
           ) : (
-            <div className="absolute w-full h-full top-0 left-0 bg-white/80 z-20">
+            <div className="absolute w-full h-full top-0 left-0 bg-[#0b1218]/80 z-20">
               <Loader />
             </div>
           )}
         </div>
       ) : (
         <div
-          className={`bg-white border-2 p-4 border-dashed border-gray-200 rounded-xl h-auto sm:h-50 grid place-items-center text-center w-full group relative`}
+          className={`rounded-xl border-2 border-dashed border-white/15 bg-[#111a22] p-4 h-auto sm:h-50 grid place-items-center text-center w-full group relative`}
         >
           <div>
             <div className="mb-4 text-primary">
@@ -253,7 +253,7 @@ const VideoRecordBox: React.FC<VideoRecordBoxProps> = ({
                   ? "Record video"
                   : "Record video"}
             </Button>
-            <div className="my-2 text-xs text-gray-500">Or</div>
+            <div className="my-2 text-xs text-slate-500">Or</div>
             <Button
               className="hover:bg-primary hover:text-white"
               onClick={() => handleOpenVideoLibrary("select")}
@@ -281,7 +281,7 @@ const VideoRecordBox: React.FC<VideoRecordBoxProps> = ({
           <DialogBody className="">
             <div>
               {videoStreamUrl && videoStreamUrl !== undefined && (
-                <div className="aspect-video bg-gray-200 rounded-xl overflow-hidden">
+                <div className="aspect-video overflow-hidden rounded-xl bg-white/5">
                   <VideoPlayer src={videoStreamUrl} />
                 </div>
               )}

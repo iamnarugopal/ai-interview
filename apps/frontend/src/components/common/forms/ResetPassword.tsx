@@ -40,7 +40,7 @@ const ResetPassword = ({ token }: Props) => {
       if (res?.success) {
         toast.success(res?.message);
         reset();
-        router.push("/login");
+        router.push("/company/login");
       } else {
         throw new Error(res?.message);
       }

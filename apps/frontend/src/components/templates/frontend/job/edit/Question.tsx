@@ -66,13 +66,13 @@ const Question: React.FC<QuestionProps> = ({
     <div
       ref={setNodeRef}
       style={style}
-      className={`bg-white border p-4 rounded-lg`}
+      className={`rounded-xl border border-white/8 bg-[#111a22] p-4`}
     >
       <div className="flex gap-3 flex-wrap">
         <div className="flex flex-col justify-between order-0">
           <Badge
             variant={"secondary"}
-            className="rounded-full h-10 w-10 grid place-items-center text-xl text-gray-600"
+            className="rounded-full h-10 w-10 grid place-items-center text-xl text-slate-400"
           >
             {index + 1}
           </Badge>
@@ -82,7 +82,7 @@ const Question: React.FC<QuestionProps> = ({
             type="button"
             variant={"secondary"}
             aria-describedby="DndDescribedBy"
-            className="rounded-full touch-none h-10 w-10 grid place-items-center text-xl text-gray-600"
+            className="rounded-full touch-none h-10 w-10 grid place-items-center text-xl text-slate-400"
           >
             <FiMenu />
           </Button>
@@ -113,7 +113,7 @@ const Question: React.FC<QuestionProps> = ({
             type="button"
             variant={"ghost"}
             size="icon"
-            className="rounded-full text-gray-600"
+            className="rounded-full text-slate-400"
             onClick={() =>
               questionDeleteConfirmModalOpen(
                 watch(`questions.${index}.id`),

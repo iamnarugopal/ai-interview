@@ -59,7 +59,7 @@ const Signup = () => {
       const res = await signup(body).unwrap();
       if (res?.success) {
         toast.success(res?.message);
-        router.push("/login");
+        router.push("/company/login");
       } else {
         throw new Error(res?.message);
       }
@@ -260,7 +260,7 @@ const Signup = () => {
           </div>
           <div className="w-full p-2 text-center text-sm">
             Already have an account?{" "}
-            <Link className="text-primary font-bold" href="/login">
+            <Link className="text-primary font-bold" href="/company/login">
               Login
             </Link>
           </div>

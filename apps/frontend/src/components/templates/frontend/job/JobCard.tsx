@@ -13,163 +13,130 @@ interface JobCardProps {
   jobStatusChangeModalOpen: (type: string, job: JobProps) => void;
 }
 
+const stats = [
+  {
+    key: "invited_count" as const,
+    label: "Invited",
+    status: "invited",
+  },
+  {
+    key: "ready_for_review_count" as const,
+    label: "Ready For Review",
+    status: "ready_for_review",
+  },
+  {
+    key: "shortlisted_count" as const,
+    label: "Shortlisted",
+    status: "shortlisted",
+  },
+  {
+    key: "closed_count" as const,
+    label: "Closed",
+    status: "closed",
+  },
+];
+
 const JobCard: React.FC<JobCardProps> = ({
   type,
   item,
   jobStatusChangeModalOpen,
 }) => {
   return (
-    <>
-      <div className="group relative overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-sm hover:shadow-2xl hover:-translate-y-1 transition-all duration-500 p-6 lg:p-8">
-        {/* Background effects */}
-        <div className="absolute inset-0 bg-gradient-to-br from-slate-50 via-white to-blue-50/40 opacity-80" />
-        <div className="absolute -top-16 -right-16 w-48 h-48 rounded-full bg-gradient-to-br from-primary/10 to-cyan-400/10 blur-3xl" />
+    <div className="group relative overflow-hidden rounded-xl border border-white/8 bg-[#111a22]/90 p-5 transition-[border-color,background-color,transform] duration-300 hover:-translate-y-0.5 hover:border-white/15 hover:bg-[#15202a] lg:p-6">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-slate-400/35 to-transparent opacity-50 transition-opacity duration-300 group-hover:opacity-100"
+      />
 
-        <div className="relative">
-          <div className="flex md:items-start flex-col xl:flex-row gap-6 justify-between">
-            {/* Left Section */}
-            <div className="flex-1 relative z-10">
-              <h4 className="font-bold text-2xl lg:text-3xl text-slate-900 mb-4 leading-tight">
-                <Link
-                  href={`/company/job/${item?.job?.uniqueID}/edit`}
-                  className="hover:text-primary transition-colors"
+      <div className="relative flex flex-col justify-between gap-6 xl:flex-row md:items-start">
+        <div className="min-w-0 flex-1">
+          <h4 className="mb-4 text-xl leading-tight font-semibold tracking-tight text-slate-50 lg:text-2xl">
+            <Link
+              href={`/company/jobs/${item?.job?.uniqueID}/edit`}
+              className="transition-colors hover:text-slate-200"
+            >
+              {item?.job?.title}
+            </Link>
+          </h4>
+
+          {item?.job?.job_tags?.length > 0 && (
+            <div className="mb-5 flex flex-wrap gap-2">
+              {item?.job?.job_tags?.map((a, i) => (
+                <Badge
+                  key={i}
+                  variant="outline"
+                  className="rounded-md border-white/10 bg-white/3 px-3 py-1 text-[11px] font-medium tracking-wide text-slate-400 uppercase"
                 >
-                  {item?.job?.title}
+                  <FaTag className="mr-1.5 text-[10px]" />
+                  {a?.tag}
+                </Badge>
+              ))}
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {stats.map((stat) => (
+              <Tooltip key={stat.status} title={stat.label}>
+                <Link
+                  href={`/company/jobs/${item?.job?.uniqueID}/invites?status=${stat.status}`}
+                  className="rounded-lg border border-white/8 bg-white/2 p-3.5 transition-colors hover:border-white/15 hover:bg-white/4"
+                >
+                  <div className="mb-1 font-mono text-2xl font-light tracking-tight text-slate-50 tabular-nums">
+                    {item?.[stat.key]}
+                  </div>
+                  <p className="text-xs font-medium tracking-wide text-slate-500">
+                    {stat.label}
+                  </p>
                 </Link>
-              </h4>
+              </Tooltip>
+            ))}
+          </div>
+        </div>
 
-              {/* Tags */}
-              {item?.job?.job_tags?.length > 0 && (
-                <div className="mb-5 flex flex-wrap gap-3">
-                  {item?.job?.job_tags?.map((a, i) => (
-                    <Badge
-                      key={i}
-                      variant="outline"
-                      className="rounded-full py-2 px-4 bg-white/80 uppercase text-slate-600 border-slate-200 font-medium"
-                    >
-                      <FaTag className="mr-2 text-xs" />
-                      {a?.tag}
-                    </Badge>
-                  ))}
-                </div>
-              )}
-
-              {/* Stats */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <Tooltip title="Invited">
-                  <Link
-                    href={`/company/job/${item?.job?.uniqueID}/invites?status=invited`}
-                    className="rounded-2xl p-4 bg-blue-50 text-blue-700 border border-white/60 shadow-sm hover:shadow-md transition"
-                  >
-                    <div className="text-2xl font-bold mb-2">
-                      {item?.invited_count}
-                    </div>
-                    <p className="text-sm font-semibold">Invited</p>
+        <div className="shrink-0">
+          <div className="flex flex-wrap gap-2 xl:justify-end">
+            {type === "active" && (
+              <Tooltip title="Manage Candidates">
+                <Button size="default" asChild>
+                  <Link href={`/company/jobs/${item?.job?.uniqueID}/invites`}>
+                    Manage Candidates
                   </Link>
-                </Tooltip>
+                </Button>
+              </Tooltip>
+            )}
 
-                <Tooltip title="Ready For Review">
-                  <Link
-                    href={`/company/job/${item?.job?.uniqueID}/invites?status=ready_for_review`}
-                    className="rounded-2xl p-4 bg-amber-50 text-amber-700 border border-white/60 shadow-sm hover:shadow-md transition"
-                  >
-                    <div className="text-2xl font-bold mb-2">
-                      {item?.ready_for_review_count}
-                    </div>
-                    <p className="text-sm font-semibold">Ready For Review</p>
-                  </Link>
-                </Tooltip>
+            <Tooltip title="Edit">
+              <Button variant="outline" size="default" asChild>
+                <Link href={`/company/jobs/${item?.job?.uniqueID}/edit`}>
+                  Edit
+                </Link>
+              </Button>
+            </Tooltip>
 
-                <Tooltip title="Shortlisted">
-                  <Link
-                    href={`/company/job/${item?.job?.uniqueID}/invites?status=shortlisted`}
-                    className="rounded-2xl p-4 bg-emerald-50 text-emerald-700 border border-white/60 shadow-sm hover:shadow-md transition"
-                  >
-                    <div className="text-2xl font-bold mb-2">
-                      {item?.shortlisted_count}
-                    </div>
-                    <p className="text-sm font-semibold">Shortlisted</p>
-                  </Link>
-                </Tooltip>
-
-                <Tooltip title="Closed">
-                  <Link
-                    href={`/company/job/${item?.job?.uniqueID}/invites?status=closed`}
-                    className="rounded-2xl p-4 bg-red-50 text-red-700 border border-white/60 shadow-sm hover:shadow-md transition"
-                  >
-                    <div className="text-2xl font-bold mb-2">
-                      {item?.closed_count}
-                    </div>
-                    <p className="text-sm font-semibold">Closed</p>
-                  </Link>
-                </Tooltip>
-              </div>
-            </div>
-
-            {/* Right Actions */}
-            <div className="shrink-0 relative z-10">
-              <div className="flex flex-wrap gap-3 xl:justify-end">
-                {type === "active" && (
-                  <Tooltip title="Manage Candidates">
-                    <Button
-                      size="lg"
-                      asChild
-                      className="rounded-2xl bg-primary hover:opacity-90"
-                    >
-                      <Link
-                        href={`/company/job/${item?.job?.uniqueID}/invites`}
-                      >
-                        Manage Candidates
-                      </Link>
-                    </Button>
-                  </Tooltip>
-                )}
-
-                <Tooltip title="Edit">
-                  <Button
-                    variant="outline"
-                    size="lg"
-                    asChild
-                    className="rounded-2xl border-slate-200"
-                  >
-                    <Link href={`/company/job/${item?.job?.uniqueID}/edit`}>
-                      Edit
-                    </Link>
-                  </Button>
-                </Tooltip>
-
-                {type === "active" ? (
-                  <Tooltip title="Make Inactivate">
-                    <Button
-                      size="lg"
-                      variant="destructive"
-                      className="rounded-2xl"
-                      onClick={() =>
-                        jobStatusChangeModalOpen("close", item?.job)
-                      }
-                    >
-                      Make Inactivate
-                    </Button>
-                  </Tooltip>
-                ) : (
-                  <Tooltip title="Make Activate">
-                    <Button
-                      size="lg"
-                      className="rounded-2xl"
-                      onClick={() =>
-                        jobStatusChangeModalOpen("open", item?.job)
-                      }
-                    >
-                      Make Activate
-                    </Button>
-                  </Tooltip>
-                )}
-              </div>
-            </div>
+            {type === "active" ? (
+              <Tooltip title="Make Inactivate">
+                <Button
+                  size="default"
+                  variant="destructive"
+                  onClick={() => jobStatusChangeModalOpen("close", item?.job)}
+                >
+                  Make Inactivate
+                </Button>
+              </Tooltip>
+            ) : (
+              <Tooltip title="Make Activate">
+                <Button
+                  size="default"
+                  onClick={() => jobStatusChangeModalOpen("open", item?.job)}
+                >
+                  Make Activate
+                </Button>
+              </Tooltip>
+            )}
           </div>
         </div>
       </div>
-    </>
+    </div>
   );
 };
 
