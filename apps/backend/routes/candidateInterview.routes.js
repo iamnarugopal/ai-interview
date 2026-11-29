@@ -1,5 +1,7 @@
 import controllers from "../controllers/index.js";
 
+const STT_SESSION_CHECK_MS = 5000;
+
 export default async function candidateInterviewRoutes(app) {
   const { candidateInterviewController } = controllers(app);
   app.post(
@@ -28,6 +30,11 @@ export default async function candidateInterviewRoutes(app) {
     "/session/:sessionUniqueId/stt",
     {
       websocket: true,
+      // Both run before the upgrade, so a rejected request never reaches Cartesia
+      preHandler: [
+        app.authenticateCandidateSocket,
+        candidateInterviewController.validateSTTSession,
+      ],
     },
     async (connection, req) => {
       const { sessionUniqueId } = req.params;
@@ -65,6 +72,32 @@ export default async function candidateInterviewRoutes(app) {
         }
       });
 
+      // Also covers an upstream that is still connecting, which would
+      // otherwise stay open after the browser has gone
+      const closeUpstream = () => {
+        if (cartesiaSocket.readyState === 0 || cartesiaSocket.readyState === 1) {
+          cartesiaSocket.close();
+        }
+      };
+
+      // Cut the connection once the interview is completed or its time is up
+      const sessionCheck = setInterval(async () => {
+        try {
+          const isActive = await app.candidateInterviewService.isInterviewActive(
+            req.user,
+            sessionUniqueId,
+          );
+
+          if (!isActive) {
+            clearInterval(sessionCheck);
+            closeUpstream();
+            clientSocket.close(1008, "Interview is not active");
+          }
+        } catch (error) {
+          app.log.error({ error, sessionUniqueId }, "STT session check failed");
+        }
+      }, STT_SESSION_CHECK_MS);
+
       cartesiaSocket.on("error", (error) => {
         app.log.error({ error, sessionUniqueId }, "Cartesia STT upstream error");
         if (clientSocket.readyState === 1) {
@@ -79,16 +112,13 @@ export default async function candidateInterviewRoutes(app) {
       });
 
       clientSocket.on("close", () => {
-        if (cartesiaSocket.readyState === 1) {
-          cartesiaSocket.close();
-        }
+        clearInterval(sessionCheck);
+        closeUpstream();
       });
 
       clientSocket.on("error", (error) => {
         app.log.error({ error, sessionUniqueId }, "Client STT socket error");
-        if (cartesiaSocket.readyState === 1) {
-          cartesiaSocket.close();
-        }
+        closeUpstream();
       });
     },
   );

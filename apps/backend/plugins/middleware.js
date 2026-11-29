@@ -1,51 +1,77 @@
 import fp from "fastify-plugin";
 
 export default fp(async (app) => {
-  app.decorate("authenticateCandidate", async (req, reply) => {
+  // Companies and candidates have separate ID sequences, so the token's role
+  // must match before its ID is looked up
+  const verifyToken = async (token, role, getUserById, req, reply) => {
     try {
-      const authHeader = req.headers.authorization;
-
-      if (!authHeader?.startsWith("Bearer ")) {
-        return reply.code(401).send({ message: "Unauthorized" });
-      }
-
-      const token = authHeader.split(" ")[1];
       const decoded = app.jwt.verify(token);
 
-      const candidate = await app.candidateService.getUserById(decoded.id);
-
-      if (!candidate) {
+      if (decoded.role !== role) {
         return reply.code(401).send({ message: "Unauthorized" });
       }
 
-      req.user = candidate;
+      const user = await getUserById(decoded.id);
+
+      if (!user) {
+        return reply.code(401).send({ message: "Unauthorized" });
+      }
+
+      req.user = user;
     } catch {
       return reply.code(401).send({ message: "Unauthorized" });
     }
-  });
+  };
 
-  app.decorate("authenticateCompany", async (req, reply) => {
-    try {
-      const authHeader = req.headers.authorization;
+  const verifyCandidateToken = (token, req, reply) =>
+    verifyToken(
+      token,
+      "candidate",
+      (id) => app.candidateService.getUserById(id),
+      req,
+      reply,
+    );
 
-      if (!authHeader?.startsWith("Bearer ")) {
-        return reply.code(401).send({ message: "Unauthorized" });
-      }
+  const verifyCompanyToken = (token, req, reply) =>
+    verifyToken(
+      token,
+      "company",
+      (id) => app.authService.getUserById(id),
+      req,
+      reply,
+    );
 
-      const token = authHeader.split(" ")[1];
-      const decoded = app.jwt.verify(token);
+  const authenticateBearer = (verify) => async (req, reply) => {
+    const authHeader = req.headers.authorization;
 
-      const company = await app.authService.getUserById(decoded.id);
-
-      if (!company) {
-        return reply.code(401).send({ message: "Unauthorized" });
-      }
-
-      req.user = company;
-    } catch {
+    if (!authHeader?.startsWith("Bearer ")) {
       return reply.code(401).send({ message: "Unauthorized" });
     }
+
+    return verify(authHeader.split(" ")[1], req, reply);
+  };
+
+  app.decorate(
+    "authenticateCandidate",
+    authenticateBearer(verifyCandidateToken),
+  );
+
+  // Browsers can't set an Authorization header on a WebSocket, so the token
+  // arrives as the subprotocol pair ["bearer", <token>]. Unlike a query
+  // string, this keeps it out of request URL logs.
+  app.decorate("authenticateCandidateSocket", async (req, reply) => {
+    const [scheme, token] = (req.headers["sec-websocket-protocol"] ?? "")
+      .split(",")
+      .map((value) => value.trim());
+
+    if (scheme !== "bearer" || !token) {
+      return reply.code(401).send({ message: "Unauthorized" });
+    }
+
+    return verifyCandidateToken(token, req, reply);
   });
+
+  app.decorate("authenticateCompany", authenticateBearer(verifyCompanyToken));
 
   app.decorate("verifyCaptcha", async (req, reply) => {
     if (process.env.NODE_ENV === "development") {

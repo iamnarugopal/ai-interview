@@ -579,9 +579,29 @@ export default function candidateInterviewService(app) {
       await validateInterviewSession(candidate, sessionUniqueId);
       return app.elevenLabsService.createRealtimeSTTToken();
     },
-    getCartesiaSTT: async (candidate, sessionUniqueId) => {
+    validateSTTSession: async (candidate, sessionUniqueId) => {
       await validateInterviewSession(candidate, sessionUniqueId);
-      return app.cartesiaService.createRealtimeSTT();
+    },
+    // Read-only, so polling it never changes the session's status
+    isInterviewActive: async (candidate, sessionUniqueId) => {
+      const [rows] = await app.mysql.query(
+        `
+      SELECT status, ends_at
+      FROM interview_sessions
+      WHERE unique_id = ?
+        AND candidate_id = ?
+      LIMIT 1
+    `,
+        [sessionUniqueId, candidate.id],
+      );
+
+      const session = rows[0];
+
+      if (!session || session.status !== "in_progress") {
+        return false;
+      }
+
+      return !session.ends_at || new Date(session.ends_at) > new Date();
     },
     submitAnswer: async (candidate, sessionUniqueId, body) => {
       const { questionUniqueId, transcript, durationSeconds } = body || {};

@@ -38,7 +38,10 @@ export default function authController(app) {
       const isRemember = remember === true || remember === "true";
       const expiresIn = isRemember ? "30d" : "1d";
 
-      const token = app.jwt.sign({ id: user.id }, { expiresIn });
+      const token = app.jwt.sign(
+        { id: user.id, role: "company" },
+        { expiresIn },
+      );
       return reply.send({
         data: {
           ...user,

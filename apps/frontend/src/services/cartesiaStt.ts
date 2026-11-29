@@ -17,9 +17,13 @@ export function getCartesiaSttSocketUrl(sessionUniqueId: string): string {
   return `${protocol}//${host}${cleanPath}/candidate/interview/session/${sessionUniqueId}/stt`;
 }
 
-export function createCartesiaSttSocket(sessionUniqueId: string): WebSocket {
+export function createCartesiaSttSocket(
+  sessionUniqueId: string,
+  accessToken: string,
+): WebSocket {
   const socketUrl = getCartesiaSttSocketUrl(sessionUniqueId);
-  const socket = new WebSocket(socketUrl);
+  // Browsers can't set headers on a WebSocket, so the token is sent as a subprotocol
+  const socket = new WebSocket(socketUrl, ["bearer", accessToken]);
   socket.binaryType = "arraybuffer";
   return socket;
 }

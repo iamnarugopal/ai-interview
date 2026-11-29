@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { getAccessToken } from "@/services/baseRTK";
 import { createCartesiaSttSocket } from "@/services/cartesiaStt";
 
 interface Props {
@@ -109,7 +110,14 @@ export const useCartesiaSTT = ({ sessionUniqueId, streamRef }: Props) => {
       return;
     }
 
-    const socket = createCartesiaSttSocket(sessionUniqueId);
+    const accessToken = await getAccessToken();
+
+    if (!accessToken) {
+      console.error("[Cartesia STT] missing access token");
+      return;
+    }
+
+    const socket = createCartesiaSttSocket(sessionUniqueId, accessToken);
     socketRef.current = socket;
 
     socket.onopen = async () => {
