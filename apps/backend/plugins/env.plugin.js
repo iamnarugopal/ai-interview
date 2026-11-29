@@ -22,6 +22,11 @@ export default fp(async (app) => {
       GEMINI_MODEL: { type: "string" },
       ELEVENLABS_API_KEY: { type: "string" },
       ELEVENLABS_VOICE_ID: { type: "string" },
+      CARTESIA_API_KEY: { type: "string" },
+      CARTESIA_VOICE_ID: { type: "string" },
+      CARTESIA_MODEL: { type: "string", default: "sonic-3" },
+      VOICE_PROVIDER: { type: "string", default: "cartesia" },
+      TTS_PROVIDER: { type: "string", default: "cartesia" },
     },
   };
   await app.register(fastifyEnv, {

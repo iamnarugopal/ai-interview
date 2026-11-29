@@ -45,6 +45,19 @@ export default function candidateInterviewController(app) {
         data,
       });
     },
+    getCartesiaSTT: async (req, reply) => {
+      const candidate = req.user;
+      const { sessionUniqueId } = req.params;
+
+      const data = await app.candidateInterviewService.getCartesiaSTT(
+        candidate,
+        sessionUniqueId,
+      );
+
+      return reply.send({
+        data,
+      });
+    },
     submitAnswer: async (req, reply) => {
       const candidate = req.user;
       const { sessionUniqueId } = req.params;

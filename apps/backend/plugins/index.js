@@ -13,10 +13,12 @@ import mailerPlugin from "./mailer.plugin.js";
 import cloudinaryPlugin from "./cloudinary.plugin.js";
 import rateLimitPlugin from "./rateLimit.plugin.js";
 import mediaMergePlugin from "./mediaMerge.plugin.js";
+import websocketPlugin from "./websocket.plugin.js";
 
 async function plugins(app) {
   await app.register(envPlugin);
   await app.register(corsPlugin);
+  await app.register(websocketPlugin);
   await app.register(rateLimitPlugin);
   await app.register(cookiesPlugin);
   await app.register(dbPlugin);

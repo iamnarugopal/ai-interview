@@ -166,6 +166,41 @@ const buildSessionMediaFolder = (session, mediaType) =>
   ].join("/");
 
 export default function candidateInterviewService(app) {
+  const validateInterviewSession = async (candidate, sessionUniqueId) => {
+    const [rows] = await app.mysql.query(
+      `
+      SELECT
+        id,
+        unique_id,
+        invitation_id,
+        status,
+        ends_at
+      FROM interview_sessions
+      WHERE unique_id = ?
+        AND candidate_id = ?
+      LIMIT 1
+    `,
+      [sessionUniqueId, candidate.id],
+    );
+
+    const session = rows[0];
+
+    if (!session) {
+      const error = new Error("Interview session not found");
+      error.statusCode = 404;
+      throw error;
+    }
+
+    await service.expireInterviewIfNeeded(session);
+
+    if (session.status !== "in_progress") {
+      const error = new Error("Interview is not active");
+      error.statusCode = 400;
+      throw error;
+    }
+
+    return session;
+  };
   const service = {
     startInterview: async (candidate, inviteUniqueId) => {
       const connection = await app.mysql.getConnection();
@@ -323,13 +358,13 @@ export default function candidateInterviewService(app) {
 
             question: question
               ? {
-                  uniqueId: question.unique_id,
-                  sequence: question.sequence_no,
-                  type: question.question_type,
-                  text: question.question_text,
-                  difficulty: question.difficulty,
-                  isFinal: Boolean(question.is_final),
-                }
+                uniqueId: question.unique_id,
+                sequence: question.sequence_no,
+                type: question.question_type,
+                text: question.question_text,
+                difficulty: question.difficulty,
+                isFinal: Boolean(question.is_final),
+              }
               : null,
           };
         }
@@ -466,8 +501,8 @@ export default function candidateInterviewService(app) {
       iq.id AS question_id,
       iq.unique_id AS question_unique_id,
       iq.question_text,
-      iq.tts_public_id,
-      iq.tts_url,
+      iq.question_type,
+      iq.is_final,
 
       ins.id AS session_id,
       ins.unique_id AS session_unique_id,
@@ -497,8 +532,11 @@ export default function candidateInterviewService(app) {
         throw error;
       }
 
-      // Expire session if needed
-      if (question.session_status === "in_progress") {
+      const isOutro =
+        question.question_type === "outro" || Boolean(question.is_final);
+
+      // Expire session if needed (only for regular questions, not outro)
+      if (!isOutro && question.session_status === "in_progress") {
         await service.expireInterviewIfNeeded({
           id: question.session_id,
           invitation_id: question.invitation_id,
@@ -507,8 +545,9 @@ export default function candidateInterviewService(app) {
         });
       }
 
-      // Only completed sessions are allowed besides in-progress
+      // Only completed or in-progress sessions are allowed (and outro is always allowed)
       if (
+        !isOutro &&
         question.session_status !== "in_progress" &&
         question.session_status !== "completed"
       ) {
@@ -517,45 +556,32 @@ export default function candidateInterviewService(app) {
         throw error;
       }
 
-      return app.elevenLabsService.textToSpeech(question.question_text);
+      // -------------------------------------------------------------------------
+      // Voice / TTS Provider Switch (Toggle between "cartesia" and "elevenlabs")
+      // -------------------------------------------------------------------------
+      // Switch via env (TTS_PROVIDER / VOICE_PROVIDER) or change activeProvider below:
+      const activeProvider = (
+        app.config.TTS_PROVIDER ||
+        app.config.VOICE_PROVIDER ||
+        "cartesia"
+      ).toLowerCase();
+
+      if (activeProvider === "elevenlabs") {
+        return app.elevenLabsService.textToSpeech(question.question_text);
+      }
+      return app.cartesiaService.textToSpeech(question.question_text);
+
+      // Manual switch:
+      // return app.elevenLabsService.textToSpeech(question.question_text);
+      // return app.cartesiaService.textToSpeech(question.question_text);
     },
     getSTTToken: async (candidate, sessionUniqueId) => {
-      const [rows] = await app.mysql.query(
-        `
-    SELECT
-      id,
-      unique_id,
-      invitation_id,
-      status,
-      ends_at
-    FROM interview_sessions
-    WHERE unique_id = ?
-      AND candidate_id = ?
-    LIMIT 1
-    `,
-        [sessionUniqueId, candidate.id],
-      );
-
-      const session = rows[0];
-
-      if (!session) {
-        const error = new Error("Interview session not found");
-        error.statusCode = 404;
-        throw error;
-      }
-
-      // Expire session if needed
-      await service.expireInterviewIfNeeded(session);
-
-      // Refresh status after expiry check
-
-      if (session.status !== "in_progress") {
-        const error = new Error("Interview is not active");
-        error.statusCode = 400;
-        throw error;
-      }
-
+      await validateInterviewSession(candidate, sessionUniqueId);
       return app.elevenLabsService.createRealtimeSTTToken();
+    },
+    getCartesiaSTT: async (candidate, sessionUniqueId) => {
+      await validateInterviewSession(candidate, sessionUniqueId);
+      return app.cartesiaService.createRealtimeSTT();
     },
     submitAnswer: async (candidate, sessionUniqueId, body) => {
       const { questionUniqueId, transcript, durationSeconds } = body || {};
@@ -762,29 +788,15 @@ export default function candidateInterviewService(app) {
       // --------------------------------------------------
 
       const answeredAfterThis = Number(session.total_answered || 0) + 1;
-
       const timeExpired = remainingSeconds <= 0;
-
       const isDev = process.env.NODE_ENV !== "production";
-
-      // Dev: hard cap at 3 questions so the full flow (including the
-      // "completed" branch) can be tested quickly without waiting on
-      // the timer.
       const DEV_MAX_QUESTIONS = 3;
+      const targetQuestions = Number(
+        session.minimum_questions || (isDev ? DEV_MAX_QUESTIONS : 5),
+      );
 
-      /**
-       * Production: purely time-boxed. The interview runs for
-       * session.duration_seconds (e.g. 30 min, via session.ends_at)
-       * and finishes the moment time is up — however many questions
-       * got answered in that window is however many there were.
-       * No question-count minimum/maximum is enforced.
-       *
-       * Dev: finishes either when DEV_MAX_QUESTIONS is hit, or if the
-       * timer expires first (keeps parity with prod behavior).
-       */
-      const shouldFinish = isDev
-        ? answeredAfterThis >= DEV_MAX_QUESTIONS || timeExpired
-        : timeExpired;
+      const shouldFinish =
+        answeredAfterThis >= targetQuestions || timeExpired;
 
       // --------------------------------------------------
       // 9. Gemini evaluation
@@ -854,7 +866,7 @@ WHERE id = ?
       );
 
       // --------------------------------------------------
-      // 9. If finished, don't generate another question
+      // 11. If finished, don't generate another question
       // --------------------------------------------------
 
       if (shouldFinish) {
@@ -867,6 +879,8 @@ WHERE id = ?
 
         const outroUniqueId = `QUE_${Date.now()}`;
         const outroSequence = Number(currentQuestion.sequence_no) + 1;
+        const updatedTotalQuestions =
+          Number(session.total_questions || 0) + 1;
 
         // Save outro as a real question row so the existing
         // getQuestionAudio flow can TTS it exactly like any other
@@ -901,6 +915,7 @@ WHERE id = ?
           `
       UPDATE interview_sessions
       SET
+        total_questions = total_questions + 1,
         total_answered = ?
       WHERE id = ?
       `,
@@ -921,7 +936,7 @@ WHERE id = ?
             endsAt: session.ends_at,
 
             totalAnswered: answeredAfterThis,
-            totalQuestions: session.total_questions,
+            totalQuestions: updatedTotalQuestions,
           },
 
           answer: {

@@ -11,6 +11,7 @@
     "start": "cross-env NODE_ENV=production node index.js"
   },
   "dependencies": {
+    "@cartesia/cartesia-js": "^4.0.1",
     "@elevenlabs/elevenlabs-js": "^2.60.0",
     "@fastify/cookie": "^11.0.2",
     "@fastify/cors": "^11.2.0",
@@ -19,6 +20,7 @@
     "@fastify/multipart": "^9.4.0",
     "@fastify/mysql": "^5.0.2",
     "@fastify/rate-limit": "^10.3.0",
+    "@fastify/websocket": "^11.3.0",
     "@google/genai": "^2.15.0",
     "bcrypt": "^6.0.0",
     "cloudinary": "^2.9.0",
@@ -26,9 +28,11 @@
     "fastify-mailer": "^2.3.1",
     "file-type": "^22.0.1",
     "nodemailer": "^9.0.3",
-    "uuid": "^14.0.0"
+    "uuid": "^14.0.0",
+    "ws": "^8.21.3"
   },
   "devDependencies": {
+    "@types/ws": "^8.18.1",
     "cross-env": "^10.1.0",
     "nodemon": "^3.1.14"
   }

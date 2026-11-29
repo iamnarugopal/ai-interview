@@ -9,7 +9,9 @@ import {
   useCompleteInterviewMutation,
   useSubmitAnswerMutation,
 } from "@/services/candidateInterview";
+import { useSTT } from "./useSTT";
 import { useElevenLabsSTT } from "./useElevenLabsSTT";
+import { useCartesiaSTT } from "./useCartesiaSTT";
 import { useRouter } from "next/navigation";
 import { useInterviewChunkRecorder } from "./useInterviewChunkRecorder/useInterviewChunkRecorder";
 import { useScreenShare } from "./useScreenShare";
@@ -105,10 +107,24 @@ export const useInterviewFlow = ({
     streamRef: interview.cameraStreamRef,
   });
 
-  const stt = useElevenLabsSTT({
+  // ------------------------------------------------------------------
+  // STT Hook (Cartesia / ElevenLabs)
+  // ------------------------------------------------------------------
+  // Option 1: Unified hook (uses ACTIVE_VOICE_PROVIDER from src/config/voice.config.ts)
+  const stt = useSTT({
     sessionUniqueId: interview.session?.uniqueId ?? "",
-    streamRef: interview.cameraStreamRef, // add this
+    streamRef: interview.cameraStreamRef,
   });
+
+  // Option 2: Direct manual switch (uncomment whichever you want):
+  // const stt = useCartesiaSTT({
+  //   sessionUniqueId: interview.session?.uniqueId ?? "",
+  //   streamRef: interview.cameraStreamRef,
+  // });
+  // const stt = useElevenLabsSTT({
+  //   sessionUniqueId: interview.session?.uniqueId ?? "",
+  //   streamRef: interview.cameraStreamRef,
+  // });
 
   const cameraChunkRecorder = useInterviewChunkRecorder({
     sessionUniqueId: interview.session?.uniqueId ?? "",
